@@ -270,7 +270,14 @@ body:not([data-view=ink]) .v-ink,body:not([data-view=menu]) .v-menu,body:not([da
 .mn-sub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--faint);margin:8px 2px 2px}
 .mn-st{margin-left:auto;white-space:nowrap} .mn-st.ok{color:var(--good)} .mn-st.wait{color:var(--warn)}
 .mn-title:focus,.mn-at input:focus,.mi input:focus,.tp-name input:focus{border-color:var(--acc)}
-.mi{display:grid;grid-template-columns:1fr auto;grid-template-areas:"nm ops" "note ops";gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.mi{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"grip nm ops" "grip note ops";gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);background:transparent}
+/* 11/25：左の ≡ をつかんで上下に動かすと順番が変わる（practice.js の dragSort）。≡ の上ではページはスクロールしない */
+.mi>.grip{grid-area:grip;align-self:stretch;width:30px;min-height:40px;border:0;border-radius:10px;background:transparent;color:var(--faint);font-size:22px;line-height:1;padding:0;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mi>.grip:hover{background:rgba(53,82,212,.07);color:var(--acc)}
+.mi.dragging{position:relative;z-index:5;background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(30,40,90,.22);border-top-color:transparent;padding:8px 6px;margin:0 -6px}
+.mi.dragging>.grip{color:var(--acc);cursor:grabbing}
+.mn:has(.mi.dragging){position:relative;z-index:6}   /* 動かしている間だけ、メニューの札を上の日付の帯より手前に（つかんだ項目が帯の下にもぐらないように） */
+body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .mi:first-child{border-top:0}
 .mi input{height:40px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.8);padding:0 10px;font-size:15px;min-width:0;width:100%;outline:none}
 .mi .nm{grid-area:nm}
@@ -356,7 +363,9 @@ body:not([data-view=ink]) .v-ink,body:not([data-view=menu]) .v-menu,body:not([da
   .voice{bottom:calc(82px + env(safe-area-inset-bottom))}
   .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
   .undo-bar{bottom:calc(86px + env(safe-area-inset-bottom))}
-  .mi{grid-template-columns:1fr auto;grid-template-areas:"nm ops" "note note";gap:6px}
+  .mi{grid-template-columns:auto 1fr auto;grid-template-areas:"grip nm ops" "grip note note";gap:6px}
+  .mi>.grip{width:22px;font-size:20px}   /* iPhone：項目名の欄を広く残す（長い名前が切れないように）。↑↓✕ も少し小さく・間もつめる */
+  .mi{column-gap:5px} .mi .ops{gap:2px} .mi .ops .ib.sm{width:31px}
   .mi .ops{align-self:center;justify-content:flex-end}
   .seg button{font-size:13px}
   .mn-title{flex-basis:100%}

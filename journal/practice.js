@@ -113,7 +113,7 @@ async function mergeBeforeSave(row) {
 }
 Outbox.on((it) => { if (it.kind === 'menus' && it.op === 'put') menuBase.set(it.id, clone(it.body)); });
 let menuDirtyView = false, syncing = false;
-const editingMenus = () => !nov.hidden || (document.activeElement && vMenu.contains(document.activeElement));
+const editingMenus = () => !nov.hidden || document.body.classList.contains('mi-dragging') || (document.activeElement && vMenu.contains(document.activeElement));
 async function syncMenus() {
   const d = Day.date;
   if (!d || syncing || document.visibilityState !== 'visible') return;
@@ -172,6 +172,7 @@ Outbox.on((it) => { if (it.op === 'put' && !timers.has(it.kind + '/' + it.id)) a
 function itemsHTML(items) {
   if (!items.length) return '<div class="mn-empty">まだ項目がありません。「＋ 足す」で入れます</div>';
   return items.map((it, i) => `<div class="mi" data-i="${i}">
+    <button type="button" class="grip" title="つかんで上下に動かすと順番が変わります" aria-label="つかんで動かす">≡</button>
     <input class="nm" data-f="name" value="${esc(it.name)}" placeholder="例：打ち込み（背負い）" maxlength="120">
     <input type="hidden" class="note" data-f="note" value="${esc(it.note)}">
     <button type="button" class="note-btn${it.note ? '' : ' empty'}">${it.note ? esc(it.note) : 'メモ（なくてもOK）'}</button>
@@ -272,6 +273,81 @@ function itemAct(items, act, i) {
   if (act === 'down' && i < items.length - 1) { [items[i + 1], items[i]] = [items[i], items[i + 1]]; return true; }
   if (act === 'rm') { items.splice(i, 1); return true; }
   return false;
+}
+/* ---------- つかんで並べかえ（11/25 本人「メニューをドラッグ＆ドロップして前後の順番を変えられるとうれしい」） ----------
+   ・左の ≡ をつかんだ時だけ動く（≡ の外を指でなでるのは今まで通りスクロール）。≡ は touch-action:none なので、つかんでもページは動かない
+   ・指：≡ を少し（0.18秒）押さえるか、そのまま動かすと持ち上がる／マウス・ペン：そのままドラッグ
+   ・動かしている項目は指について来て、ほかの項目がよける。画面の上下のはしに近づくと自動でスクロール
+   ・離したら onMove(並び, 元の番号, 新しい番号) → その場で保存（↑↓ ボタンと同じ流れ） */
+const itemMove = (items, from, to) => { const [x] = items.splice(from, 1); items.splice(to, 0, x); };
+function scrollerOf(el) {
+  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+  }
+  return document.scrollingElement || document.documentElement;
+}
+function dragSort(root, onMove) {
+  root.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest && e.target.closest('.mi > .grip'); if (!g || !root.contains(g) || e.button > 0) return;
+    const row = g.closest('.mi'), list = row.parentElement, rows = [...list.children].filter((x) => x.classList.contains('mi'));
+    if (rows.length < 2) return;
+    e.preventDefault();
+    const from = rows.indexOf(row), sc = scrollerOf(list), id = e.pointerId;
+    let started = false, holdT = 0, raf = 0, y0 = e.clientY, y = e.clientY, st0 = 0, off0 = 0;
+    try { g.setPointerCapture(id); } catch {}
+    const flip = (el, dy) => { el.style.transition = 'none'; el.style.transform = `translateY(${dy}px)`; void el.offsetHeight; el.style.transition = 'transform .15s'; el.style.transform = ''; };
+    const place = () => {
+      for (let k = 0; k < 50; k++) {
+        const t = (y - y0) + (sc.scrollTop - st0) - (row.offsetTop - off0), mid = row.offsetTop + t + row.offsetHeight / 2;
+        row.style.transform = `translateY(${t}px) scale(1.02)`;
+        let p = row.previousElementSibling; while (p && !p.classList.contains('mi')) p = p.previousElementSibling;
+        let n = row.nextElementSibling; while (n && !n.classList.contains('mi')) n = n.nextElementSibling;
+        // つかんでいる項目は動かさず、となりを動かす（つかんだ項目を DOM から外すと、つかみ（pointer capture）が切れる）
+        if (p && mid < p.offsetTop + p.offsetHeight / 2) { const o = p.offsetTop; list.insertBefore(p, row.nextSibling); flip(p, o - p.offsetTop); continue; }
+        if (n && mid > n.offsetTop + n.offsetHeight / 2) { const o = n.offsetTop; list.insertBefore(n, row); flip(n, o - n.offsetTop); continue; }
+        break;
+      }
+    };
+    const tick = () => {
+      raf = 0; if (!started) return;
+      const r = sc === document.scrollingElement || sc === document.documentElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+      const tab = document.getElementById('tabbar'), tb = tab && getComputedStyle(tab).display !== 'none' ? tab.getBoundingClientRect().top : Infinity;
+      const head = sc.querySelector && sc.querySelector(':scope > .top');   // 上にくっついている日付の帯の下から数える（帯の下に隠れないように）
+      const top = Math.max(r.top, head ? head.getBoundingClientRect().bottom : r.top) + 50, bottom = Math.min(r.bottom, tb) - 70;
+      const v = y < top ? -Math.min(18, (top - y) / 4) : y > bottom ? Math.min(18, (y - bottom) / 4) : 0;
+      if (v) { const b = sc.scrollTop; sc.scrollTop += v; if (sc.scrollTop !== b) place(); }
+      raf = requestAnimationFrame(tick);
+    };
+    const begin = () => {
+      if (started) return;
+      started = true; clearTimeout(holdT);
+      document.activeElement?.blur?.();
+      st0 = sc.scrollTop; off0 = row.offsetTop;   // y0 は押した所のまま（動かし始めの数px も数える。項目が指より遅れないように）
+      row.classList.add('dragging'); document.body.classList.add('mi-dragging');
+      place(); raf = requestAnimationFrame(tick);
+    };
+    if (e.pointerType === 'touch') holdT = setTimeout(begin, 180);
+    const move = (ev) => {
+      if (ev.pointerId !== id) return;
+      y = ev.clientY;
+      if (!started) { if (Math.abs(y - y0) > 6) begin(); else return; }
+      ev.preventDefault(); place();
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== id) return;
+      clearTimeout(holdT); cancelAnimationFrame(raf);
+      removeEventListener('pointermove', move, true); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true);
+      if (!started) return;
+      row.classList.remove('dragging'); document.body.classList.remove('mi-dragging');
+      row.style.transform = ''; row.style.transition = '';
+      const to = [...list.children].filter((x) => x.classList.contains('mi')).indexOf(row);
+      if (to !== from && to >= 0) onMove(row, from, to);
+    };
+    addEventListener('pointermove', move, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);   // 画面全体で受ける（指が ≡ の外に出ても続く）
+  });
+  // ≡ を押さえた時に、文字の選択・拡大鏡・右クリックのメニューが出ないように
+  root.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.mi > .grip')) e.preventDefault(); });
 }
 function refreshCount(box, items) {
   const sub = box.querySelector('.mn-count'); if (sub) sub.textContent = count(items);
@@ -424,6 +500,10 @@ vMenu.addEventListener('click', (e) => {
   document.activeElement?.blur?.(); renderMenus();
   if (act === 'add-item') vMenu.querySelector(`[data-menu="${m.id}"] .mi:last-child .nm`)?.focus();
 });
+dragSort(vMenu, (row, from, to) => {
+  const m = Day.menus.find((x) => x.id === row.closest('[data-menu]')?.dataset.menu); if (!m) return renderMenus();
+  itemMove(m.items, from, to); saveLater('menus', m); renderMenus();
+});
 
 /* =========================================================
    ✍️ 手書き → メニュー（ボタンひとつ）
@@ -543,6 +623,11 @@ tov.addEventListener('click', (e) => {
   saveLater('templates', t); renderTplList();
   const sc = tov.querySelector('.rv-body').scrollTop; openTemplate(t); tov.querySelector('.rv-body').scrollTop = sc;
   if (act === 'add-item') tov.querySelector('.mi:last-child .nm')?.focus();
+});
+dragSort(tov, (row, from, to) => {   // 練習メニューの型の項目も同じようにつかんで動かせる
+  if (!TP || TP.kind === 'arc') return;
+  const t = TP.row; itemMove(t.items, from, to); saveLater('templates', t); renderTplList();
+  const sc = tov.querySelector('.rv-body').scrollTop; openTemplate(t); tov.querySelector('.rv-body').scrollTop = sc;
 });
 $('tplList').addEventListener('click', (e) => { const b = e.target.closest('[data-tpl]'); if (!b) return; closeSide(); const t = Day.templates.find((x) => x.id === b.dataset.tpl); if (t) openTemplate(t); });
 $('tplNew').addEventListener('click', () => {
