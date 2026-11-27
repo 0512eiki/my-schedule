@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>My schedule</title>
 <meta name="theme-color" content="#34449a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +13,16 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
+<script>
+/* 11/26 本人「iPhone で画面が左右に動く」→ 拡大させない（柔道日誌と同じ）。
+   iPhone・iPad の Safari は user-scalable=no を聞かないので、2本指の拡大（gesture・2本指の touchmove）をここで止める。
+   拡大されると、そのあと画面が左右に動くようになる。1本指の上下スクロールはそのまま */
+(function(){
+  var stop=function(e){ e.preventDefault(); };
+  ['gesturestart','gesturechange','gestureend'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if(e.touches.length>1) e.preventDefault(); }, {passive:false});
+})();
+</script>
 <style>
 /* 柔道着の藍と白。スマホは下にタブ、iPad/Mac は左にメニュー＋2列 */
 :root{
@@ -40,6 +50,9 @@
 *{box-sizing:border-box}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0}
+/* 11/26 横には動かさない・拡大しない（上下のスクロールはそのまま）。ダブルタップの拡大も止める */
+html,body{overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
+*{touch-action:manipulation}
 img{max-width:100%}
 [hidden]{display:none!important}
 .login{max-width:380px;margin:12vh auto 0;display:grid;gap:14px}
@@ -191,7 +204,7 @@ td.r,th.r{text-align:right;font-family:var(--f-num)}
 .todo{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
 .todo:first-child{border-top:0}
 .todo input{width:20px;height:20px;flex:none;margin-top:2px}
-.todo .tx{flex:1;min-width:0;font-size:15px;white-space:pre-wrap}
+.todo .tx{flex:1;min-width:0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .todo.done .tx{color:var(--muted);text-decoration:line-through}
 .todo .del{border:0;background:none;color:var(--muted);font-size:13px;padding:2px 4px}
 .addrow{display:flex;gap:8px;margin-top:8px}
