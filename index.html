@@ -423,8 +423,7 @@ const group=l=>l.gid?S.lessons.filter(x=>x.gid===l.gid):[l];
 const names=ls=>ls.map(l=>stu(l.sid).name).join(L('・',' & '));
 const dedupe=ls=>{const seen=new Set();return ls.filter(l=>{if(!l.gid)return true;if(seen.has(l.gid))return false;seen.add(l.gid);return true})};
 const sortL=a=>a.sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
-const pendingOf=sid=>sortL(S.lessons.filter(l=>l.sid===sid&&l.status==='cancelled'&&l.cancel?.carry==='pending'));
-const isUnpaid=l=>l.status!=='planned'&&l.pay.mode==='per'&&!l.pay.paid&&+l.pay.amount>0&&l.cancel?.carry!=='pending';
+const isUnpaid=l=>l.status!=='planned'&&l.pay.mode==='per'&&!l.pay.paid&&+l.pay.amount>0;
 const unpaidLessons=()=>sortL(S.lessons.filter(isUnpaid));
 const unpaidPkgs=()=>S.packages.filter(p=>!p.paid);
 const lastDone=sid=>sortL(S.lessons.filter(x=>x.sid===sid&&x.status==='done')).pop();
@@ -684,8 +683,7 @@ function payPill(l){
   if(l.status==='cancelled'){
     const c=l.cancel||{};
     if(c.carry==='moved'){const t=byId(c.to);return `<span class="pill off">${cxWord(l)} → ${t?md(t.date):L('振替','make-up')}</span>`}
-    if(c.carry==='pending')return `<span class="pill warn">${cxWord(l)}${L('・振替待ち',' · make-up TBD')}</span>`;
-    if(l.pay.mode==='per'&&+l.pay.amount>0)return `<span class="pill ${l.pay.paid?'off':'due'}">${L('キャンセル料','Cancel fee')} ${money(l.pay.amount)}</span>`;
+    if(c.fee&&l.pay.mode==='per'&&+l.pay.amount>0)return `<span class="pill ${l.pay.paid?'off':'due'}">${L('キャンセル料','Cancel fee')} ${money(l.pay.amount)}</span>`;
     return `<span class="pill off">${cxWord(l)}</span>`;
   }
   if(l.status==='planned')return `<span class="pill plan">${l.pay.mode==='ticket'?L('予定・回数券','Scheduled · pack'):l.pay.mode==='per'&&l.pay.paid?L(`予定・前払い済み ${money(l.pay.amount)}`,`Scheduled · prepaid ${money(l.pay.amount)}`):`${L('予定','Scheduled')} ${money(l.pay.amount)}`}</span>`;
@@ -716,7 +714,6 @@ function home(){
   const dueTotal=unp.reduce((a,l)=>a+ +l.pay.amount,0)+unpP.reduce((a,p)=>a+ +p.price,0);
   const PJ=projection(m);
   const low=S.students.map(s=>{const ps=S.packages.filter(p=>p.sid===s.id);if(!ps.length)return null;const rem=ps.reduce((a,p)=>a+Math.max(0,left(p)),0);return rem<=2?{s,rem}:null}).filter(Boolean);
-  const pend=S.lessons.filter(l=>l.status==='cancelled'&&l.cancel?.carry==='pending');
   const CL=openClashes();
   const by={};unp.forEach(l=>{(by[l.sid]=by[l.sid]||{items:[],total:0}).items.push(l);by[l.sid].total+= +l.pay.amount});
   const dueHtml=Object.entries(by).map(([sid,gr])=>{const s=stu(sid);return `<div class="row" style="align-items:flex-start">
@@ -743,7 +740,6 @@ function home(){
     <div style="display:grid;gap:14px">
       <section class="card"><h2>${L('まだいただいていない代金','Payments due')} <b>${money(dueTotal)}</b></h2>${dueHtml||`<div class="empty">${L('未払いはありません。','Nothing unpaid.')}</div>`}</section>
       ${CL.length?`<section class="card" style="border-color:var(--plan)"><h2>⚠ ${L('予定が重なっています','Schedule clashes')}</h2>${CL.slice(0,5).map(({e,ls})=>`<div class="row"><span class="pill evt" style="--c:${evtColor(e.type)}">${evtName(e.type)}</span><div class="what"><div class="nm">${esc(e.title)}</div><div class="sub">${dl(e.date)} ・ ${L(`レッスン ${ls.length}件と重なり`,`clashes with ${ls.length} lesson(s)`)}: ${esc(ls.map(l=>shortName(names(group(l)))).join(L('、',', ')))}</div></div><button class="btn sm" data-act="clashOpen" data-id="${e.id}">${L('決める','Decide')}</button></div>`).join('')}</section>`:''}
-      ${pend.length?`<section class="card"><h2>${L('振替の日にちが決まっていない','Make-ups to schedule')}</h2>${pend.map(l=>{const s=stu(l.sid);return `<div class="row"><div class="avatar" style="background:${s.color}">${esc(s.name[0])}</div><div class="what"><div class="nm">${esc(s.name)}</div><div class="sub">${dl(l.date)} ${esc(cxWhy(l))}${l.pay.mode==='ticket'?L('・回数券は減っていません',' · pack not used'):l.pay.paid?L('・前払い済み',' · prepaid'):''}</div></div><button class="btn sm" data-act="schedCarry" data-id="${l.id}">${L('日にちを決める','Schedule')}</button></div>`}).join('')}<p class="hint" style="margin:8px 0 0">${L('次にその生徒のレッスンを入れると、自動でこの振替として扱います。','The next lesson you add for that student is automatically treated as the make-up.')}</p></section>`:''}
       ${low.length?`<section class="card"><h2>${L('回数券の残りが少ない生徒','Packs running low')}</h2>${low.map(({s,rem})=>`<button class="row" data-act="openStu" data-id="${s.id}"><div class="avatar" style="background:${s.color}">${esc(s.name[0])}</div><div class="what"><div class="nm">${esc(s.name)}</div><div class="sub">${L('次の回数券のご案内を','Time to offer the next pack')}</div></div><span class="pill warn">${L(`残り ${rem}回`,`${rem} left`)}</span></button>`).join('')}</section>`:''}
     </div>
   </div>`;
@@ -865,10 +861,10 @@ function stuList(){
     const due=unpaidLessons().filter(l=>l.sid===s.id).reduce((a,l)=>a+ +l.pay.amount,0);
     const rem=S.packages.filter(p=>p.sid===s.id).reduce((a,p)=>a+Math.max(0,left(p)),0);
     const hasPkg=S.packages.some(p=>p.sid===s.id);
-    const open=(s.todos||[]).filter(t=>!t.done).length, pc=pendingOf(s.id).length;
+    const open=(s.todos||[]).filter(t=>!t.done).length;
     return `<button class="row" data-act="openStu" data-id="${s.id}"><div class="avatar" style="background:${s.color}">${esc(s.name[0])}</div>
       <div class="what"><div class="nm">${esc(s.name)}</div><div class="sub">${L(`いつも${s.dur}分 ${money(priceFor(s.id,s.dur,1))}`,`Usually ${s.dur} min · ${money(priceFor(s.id,s.dur,1))}`)}${s.custom30!=null?L('（個別料金）',' (custom rate)'):''} ・ ${N(n.length,'回','lesson')} ・ ${L('次','Next')} ${nx?dl(nx.date):L('未定','TBD')}</div>
-      <div class="meta">${due?`<span class="pill due">${L('未払い','Unpaid')} ${money(due)}</span>`:''}${hasPkg?`<span class="pill ${rem<=2?'warn':'ticket'}">${L(`回数券 残り${rem}`,`Pack: ${rem} left`)}</span>`:''}${pc?`<span class="pill warn">${L(`振替待ち ${pc}`,`Make-up TBD: ${pc}`)}</span>`:''}${open?`<span class="pill off">${L(`次やること ${open}`,`To-do: ${open}`)}</span>`:''}</div></div></button>`}).join('');
+      <div class="meta">${due?`<span class="pill due">${L('未払い','Unpaid')} ${money(due)}</span>`:''}${hasPkg?`<span class="pill ${rem<=2?'warn':'ticket'}">${L(`回数券 残り${rem}`,`Pack: ${rem} left`)}</span>`:''}${open?`<span class="pill off">${L(`次やること ${open}`,`To-do: ${open}`)}</span>`:''}</div></div></button>`}).join('');
   const prs=pairsSorted().map(p=>{
     const [x,y]=pairMembers(p);
     const nx=sortL(S.lessons.filter(l=>l.status==='planned'&&l.gid&&l.date>=today()&&l.sid===x.id&&group(l).some(o=>o.sid===y.id)))[0];
@@ -901,7 +897,7 @@ function stuDetail(){
   const wc={};dn.forEach(l=>l.waza.forEach(w=>wc[w]=(wc[w]||0)+1));
   const top=Object.entries(wc).sort((a,b)=>b[1]-a[1]).slice(0,8);
   const todos=s.todos||[], open=todos.filter(t=>!t.done), closed=todos.filter(t=>t.done);
-  const last=lastDone(s.id), pend=pendingOf(s.id);
+  const last=lastDone(s.id);
   const sday=UI.sday?sortL(S.lessons.filter(l=>l.sid===s.id&&l.date===UI.sday)):[];
   return `<button class="back" data-act="backStu">‹ ${L('生徒一覧','All students')}</button>
   <section class="card" style="margin-bottom:14px"><div class="stu"><div class="avatar" style="background:${s.color};width:52px;height:52px;font-size:20px">${esc(s.name[0])}</div>
@@ -918,10 +914,9 @@ function stuDetail(){
         ${closed.length?`<button class="back" style="margin:10px 0 0;font-size:13px" data-act="toggleDone">${UI.showDone?'▾':'▸'} ${L(`やったこと ${closed.length}件`,`Done (${closed.length})`)}</button>${UI.showDone?closed.slice().reverse().map(t=>`<div class="todo done"><input type="checkbox" checked data-act="todoToggle" data-id="${t.id}" aria-label="${L('まだにもどす','Mark as not done')}"><span class="tx">${esc(t.text)}${t.doneOn?` <span class="hint">${md(t.doneOn)}</span>`:''}</span></div>`).join(''):''}`:''}
       </section>
       <section class="card"><h2>${L('これからの予定','Upcoming')} <button class="btn sm ghost" data-act="newEvent" data-sid="${s.id}">${L('＋ 予定を入れる','＋ Schedule')}</button></h2>
-        ${pend.map(l=>`<div class="row"><div class="when"><b>${md(l.date)}</b><span>${cxWord(l)}</span></div><div class="what"><div class="nm">${L('振替の日にちが未定','Make-up not scheduled')}</div><div class="sub">${esc(cxWhy(l))}${l.plan?' ｜ '+esc(l.plan):''}</div></div><button class="btn sm" data-act="schedCarry" data-id="${l.id}">${L('日にちを決める','Schedule')}</button></div>`).join('')}
         ${future.length?future.map(l=>`<div class="row" style="align-items:flex-start"><div class="when"><b>${md(l.date)}</b><span>${dow(l.date)} ${l.time}</span></div>
           <button class="what" data-act="openLesson" data-id="${l.id}" style="border:0;background:none;text-align:left;padding:0"><div class="nm">${l.gid?esc(names(group(l)))+`<span class="type">${L('ペア','Pair')}</span>`:`${l.dur}${L('分',' min')}`}${l.from?`<span class="type">${L('振替','Make-up')}</span>`:''}</div><div class="planbox ${l.plan?'':'hint'}">${l.plan?esc(l.plan):L('やる予定の内容を書く','Write a lesson plan')}</div></button>
-          <button class="btn sm danger" data-act="cancelOpen" data-id="${l.id}">${L('キャンセル','Cancel')}</button></div>`).join(''):(pend.length?'':`<div class="empty">${L('予定はありません。','Nothing scheduled.')}</div>`)}
+          <button class="btn sm danger" data-act="cancelOpen" data-id="${l.id}">${L('キャンセル','Cancel')}</button></div>`).join(''):`<div class="empty">${L('予定はありません。','Nothing scheduled.')}</div>`}
       </section>
       <section class="card">${calendar(UI.scal,UI.sday,s.id)}${UI.sday?`<div style="margin-top:10px"><h2>${dl(UI.sday)}</h2>${sday.length?sday.map(l=>lessonRow(l,false,s.id)).join(''):`<div class="empty">${L('この日のレッスンはありません。','No lesson on this day.')}</div>`}</div>`:''}</section>
     </div>
@@ -1020,15 +1015,14 @@ function lessonForm(l,preset={}){
   const sids=l?grp.map(x=>x.sid):[preset.sid||(UI.tab==='stu'&&UI.sid)||studentsSorted()[0].id];
   const base=l||{date:preset.date||today(),time:'16:00',dur:stu(sids[0]).dur,waza:[],content:'',next:'',plan:'',status:'done'};
   F.tdur=base.dur;
-  Object.assign(F,{ids:Object.fromEntries(grp.map(x=>[x.sid,x.id])),sids,waza:[...base.waza],status:base.status,isNew,confirmDel:false,pay:{},carry:{},todo:new Set(),gid:l?.gid||null});
+  Object.assign(F,{ids:Object.fromEntries(grp.map(x=>[x.sid,x.id])),sids,waza:[...base.waza],status:base.status,isNew,confirmDel:false,pay:{},todo:new Set(),gid:l?.gid||null});
   sids.forEach(sid=>{F.pay[sid]=payState(grp.find(x=>x.sid===sid)?.pay,sid,sids.length,base.dur)});
-  if(isNew)sids.forEach(sid=>{const pc=pendingOf(sid)[0];if(pc)F.carry[sid]=pc.id});
   const title=isNew?L('レッスンを記録','Log a lesson'):base.status==='planned'?L('予定のレッスン','Scheduled lesson'):base.status==='cancelled'?L('キャンセルしたレッスン','Cancelled lesson'):L('レッスンの記録','Lesson log');
   const canc=base.status==='cancelled';
   const to=canc&&l.cancel?.to?byId(l.cancel.to):null;
   openSheet(title,`
-    ${canc?`<div class="prev"><b>${cxWord(l)}（${esc(cxWhy(l))}）</b>${l.cancel?.carry==='moved'&&to?L(`振替：${dl(to.date)} に繰り越し済み`,`Moved to the make-up on ${dl(to.date)}`):l.cancel?.carry==='pending'?L('振替の日にちはまだ決まっていません。','Make-up not scheduled yet.'):L('繰り越しなし','Not carried over')}</div>
-      <div style="display:grid;gap:10px">${l.cancel?.carry==='pending'?`<button class="btn block" data-act="schedCarry" data-id="${l.id}">${L('振替の日にちを決める','Schedule the make-up')}</button>`:''}<button class="btn block ghost" data-act="uncancel" data-id="${l.id}">${L('キャンセルを取り消す（予定に戻す）','Undo cancel (back to scheduled)')}</button><button class="btn block danger" data-act="delLesson" id="f-del">${L('この記録を消す','Delete this record')}</button></div>`:`
+    ${canc?`<div class="prev"><b>${cxWord(l)}（${esc(cxWhy(l))}）</b>${l.cancel?.carry==='moved'&&to?L(`振替：${dl(to.date)} に繰り越し済み`,`Moved to the make-up on ${dl(to.date)}`):''}</div>
+      <div style="display:grid;gap:10px"><button class="btn block ghost" data-act="uncancel" data-id="${l.id}">${L('キャンセルを取り消す（予定に戻す）','Undo cancel (back to scheduled)')}</button><button class="btn block danger" data-act="delLesson" id="f-del">${L('この記録を消す','Delete this record')}</button></div>`:`
     ${base.status==='planned'&&!isNew?`<div class="prev"><b>${L('予定','Scheduled')}${l.from?L('（振替）',' (make-up)'):''}${l.seriesId&&laterLessons(Object.values(F.ids)).length?` ↻ ${L('繰り返し','repeating')}`:''}</b>${L('終わったら内容を書いて「記録する」。来られなくなったら下の「キャンセルにする」。','After the lesson, add notes and tap “Log lesson”. If it’s off, use “Cancel lesson” below.')}</div>`:''}
     <div class="fld"><span class="lb">${L('生徒','Student')} <span class="hint" style="font-weight:400">— ${L('2人選ぶとペアになります','pick two for a pair lesson')}</span></span><div id="f-pairs">${pairChips('fPair',sids)}</div><div class="chips" id="f-stu">${studentsSorted().map(x=>`<button class="chip" data-act="fStu" data-id="${x.id}" aria-pressed="${sids.includes(x.id)}">${esc(x.name)}</button>`).join('')}</div><div class="hint" id="f-type"></div></div>
     <div id="f-prev"></div>
@@ -1051,8 +1045,8 @@ function lessonForm(l,preset={}){
 
       ${isNew?`<button class="btn block ghost" data-act="saveLesson" data-as="planned">${L('予定として入れる（まだやっていない）','Save as scheduled (not yet held)')}</button>`:''}
       ${base.status==='planned'&&!isNew?`<button class="btn block ghost" data-act="saveLesson" data-as="planned">${L('予定のまま保存する','Save, keep as scheduled')}</button><button class="btn block danger" data-act="cancelOpen" data-id="${l.id}">${L('キャンセルにする','Cancel lesson')}</button>`:''}
-      ${!isNew&&base.status==='planned'?`<button class="btn block ghost" data-act="removeLesson" data-id="${l.id}">${L('予定を消す（自分の予定と重なった・次に繰り越す）','Remove (my schedule clash · carry over)')}</button>`:''}
-      ${!isNew?`<button class="btn block ghost" data-act="delLesson" id="f-del" style="color:var(--due)">${base.status==='planned'?L('間違えて入れた予定を消す（繰り越さない）','Delete a mistaken entry (no carry-over)'):L('このレッスンを消す','Delete this lesson')}</button>`:''}
+      ${!isNew&&base.status==='planned'?`<button class="btn block ghost" data-act="removeLesson" data-id="${l.id}">${L('予定変更にする（自分の予定と重なった）','Mark as rescheduled (my schedule clash)')}</button>`:''}
+      ${!isNew?`<button class="btn block ghost" data-act="delLesson" id="f-del" style="color:var(--due)">${base.status==='planned'?L('間違えて入れた予定を消す','Delete a mistaken entry'):L('このレッスンを消す','Delete this lesson')}</button>`:''}
     </div>
     <div class="foot"><button class="btn block" data-act="saveLesson" data-as="done">${base.status==='planned'||isNew?L('記録する（レッスンをした）','Log lesson (it happened)'):L('保存する','Save')}</button></div>`}`);
   if(!canc){refreshForm();fillPrefix()}
@@ -1070,14 +1064,9 @@ function renderPay(){
   const n=F.sids.length;
   g('f-pay').innerHTML=F.sids.map(sid=>{
     const P=F.pay[sid], s=stu(sid);
-    const c=F.carry[sid]?byId(F.carry[sid]):null;
-    const cPaid=c&&c.pay.mode==='per'&&c.pay.paid, cTicket=c&&c.pay.mode==='ticket';
-    const cl=d=>L(`${md(d)} にキャンセルした分の振替として入れる`,`Count as the make-up for ${md(d)}`);
-    const carryHtml=c?`<label class="check"><input type="checkbox" data-act="fCarry" data-sid="${sid}" checked> ${cl(c.date)}</label>`:(pendingOf(sid).length&&F.isNew?`<label class="check"><input type="checkbox" data-act="fCarry" data-sid="${sid}"> ${cl(pendingOf(sid)[0].date)}</label>`:'');
-    if(c&&(cPaid||cTicket))return `<div class="paybox">${n>1?`<b>${esc(s.name)}</b>`:''}${carryHtml}<div class="hint">${cPaid?L(`代金は ${md(c.date)} の分でいただき済み（${money(c.pay.amount)}・${esc(tMethod(c.pay.method))}）なので、この回は支払い済みになります。`,`Already paid for ${md(c.date)} (${money(c.pay.amount)}, ${esc(tMethod(c.pay.method))}), so this lesson counts as paid.`):L('回数券はキャンセルの日には減っていません。この回で1回分を使います。','The pack wasn’t used on the cancelled day. This lesson uses one.')}</div></div>`;
     const pk=S.packages.filter(p=>p.sid===sid&&(left(p)>0||p.id===P.pid));
     if(P.mode==='ticket'&&!pk.some(p=>p.id===P.pid))P.pid=pk[0]?.id||'';
-    return `<div class="paybox">${n>1?`<b>${esc(s.name)}</b>`:''}${carryHtml}
+    return `<div class="paybox">${n>1?`<b>${esc(s.name)}</b>`:''}
       <div class="seg">${[['paid',L('支払い済み','Paid')],['due',L('未払い','Unpaid')],['ticket',L('回数券','Pack')]].map(([k,nm])=>`<button data-act="fMode" data-sid="${sid}" data-v="${k}" aria-pressed="${P.mode===k}">${nm}</button>`).join('')}</div>
       ${P.mode==='ticket'?(pk.length?`<div class="chips">${pk.map(p=>`<button class="chip" data-act="fPkg" data-sid="${sid}" data-id="${p.id}" aria-pressed="${p.id===P.pid}">${L(`${p.count}回券（${md(p.date)}）残り${left(p)}回`,`${p.count}-pack (${md(p.date)}) · ${left(p)} left`)}</button>`).join('')}</div><div class="hint">${L('レッスンをした日に1回分減ります。予定やキャンセルでは減りません。','One is used on the day the lesson happens. Scheduling or cancelling doesn’t use one.')}</div>`
         :`<div class="hint">${L('使える回数券がありません。生徒の画面の「＋ 回数券を追加」から登録できます。','No pack available. Add one from the student page (“＋ Add pack”).')}</div>`)
@@ -1108,8 +1097,6 @@ function setFSids(ids){
   const d=durOf('f')||60;
   F.sids.forEach(x=>{if(!F.pay[x]||F.sids.length>1&&F.pay[x].mode==='ticket'&&!F.ids[x])F.pay[x]=payState(null,x,F.sids.length,d)});
   recalcAmounts();
-  F.sids.forEach(x=>{if(F.isNew&&!F.carry[x]&&pendingOf(x)[0])F.carry[x]=pendingOf(x)[0].id});
-  Object.keys(F.carry).forEach(x=>{if(!F.sids.includes(x))delete F.carry[x]});
   refreshForm();
   fillPrefix();
 }
@@ -1118,7 +1105,7 @@ function recalcAmounts(){const d=durOf('f')||60;F.sids.forEach(sid=>{F.pay[sid].
 function saveLesson(as,scope){
   if(!F.sids.length){toast(L('生徒を選んでください','Pick a student'));return}
   const status=as==='planned'?'planned':'done';
-  for(const sid of F.sids){const P=F.pay[sid];if(!F.carry[sid]&&P.mode==='ticket'&&!P.pid){toast(L(`${stu(sid).name}：回数券を選んでください`,`${stu(sid).name}: pick a pack`),L('または「支払い済み／未払い」に切り替えてください','or switch to Paid / Unpaid'));return}}
+  for(const sid of F.sids){const P=F.pay[sid];if(P.mode==='ticket'&&!P.pid){toast(L(`${stu(sid).name}：回数券を選んでください`,`${stu(sid).name}: pick a pack`),L('または「支払い済み／未払い」に切り替えてください','or switch to Paid / Unpaid'));return}}
   const date=g('f-date').value||today(), time=readT('f-st'), dur=durOf('f');
   if(dur<=0){toast(L('終了の時刻を開始より後にしてください','End time must be after the start'));return}
   const place=g('f-place').value.trim();
@@ -1138,8 +1125,6 @@ function saveLesson(as,scope){
     const P=F.pay[sid];
     const pay=P.mode==='ticket'?{mode:'ticket',pid:P.pid}:{mode:'per',amount:+P.amount||0,paid:P.mode==='paid',method:P.mode==='paid'?P.method:'',paidOn:P.mode==='paid'?(P.paidOn||today()):'',prior:P.mode==='paid'&&!!P.prior};
     const rec={...(old||{}),id,sid,...shared,pay,cancel:null,from:old?.from||null};
-    const c=F.carry[sid]?byId(F.carry[sid]):null;
-    if(c)applyCarry(c,rec);
     if(old)Object.assign(old,rec);else S.lessons.push(rec);
     saved.push(rec);
     if(status==='done')(stu(sid).todos||[]).forEach(t=>{if(F.todo.has(t.id)){t.done=true;t.doneOn=date}});
@@ -1153,7 +1138,7 @@ function saveLesson(as,scope){
     booked=L(`次回 ${dl(bd)} を予約しました`,`Next lesson booked: ${dl(bd)}`);
   }
   const r=saved[0];
-  const sub=booked||(scope==='after'?L(`これ以降の ${later.length}件も変更しました`,`Also changed the ${later.length} following`):r.from?L('キャンセル分の振替として入れました','Saved as the make-up lesson'):r.pay.mode==='ticket'&&status==='done'?L(`回数券の残り ${left(S.packages.find(p=>p.id===r.pay.pid))}回`,`${left(S.packages.find(p=>p.id===r.pay.pid))} left in the pack`):'');
+  const sub=booked||(scope==='after'?L(`これ以降の ${later.length}件も変更しました`,`Also changed the ${later.length} following`):r.pay.mode==='ticket'&&status==='done'?L(`回数券の残り ${left(S.packages.find(p=>p.id===r.pay.pid))}回`,`${left(S.packages.find(p=>p.id===r.pay.pid))} left in the pack`):'');
   run(()=>{save();closeSheet();render()},status==='planned'?L('予定を入れました','Scheduled'):L('記録しました。おつかれさまでした！','Logged. Nice work today!'),sub).then(()=>{if(status==='planned')checkClashAfter(clashEventsForLessons(saved.concat(scope==='after'?later.flatMap(group):[])))});
 }
 
@@ -1225,7 +1210,7 @@ function eventForm(o={}){
   const time=ev?.time||pf?.time||o.time||(firstSid&&lastTimeOf(firstSid))||'16:00';
   F.tdur=ev?(ev.dur||60):pf?(pf.dur||120):(sid0?stu(sid0).dur:60);
   const evx=ev||pf||{};
-  F.e={tab,ev,pf,dlSel:new Set((pf?.info?.deadlines||[]).map((_,i)=>i)),sids:pr?pairMembers(pr).map(s=>s.id):sid0?[sid0]:[],type:evx.type||'practice',carry:o.carry||null,useCarry:true,timeFixed:!!(ev||o.time)};
+  F.e={tab,ev,pf,dlSel:new Set((pf?.info?.deadlines||[]).map((_,i)=>i)),sids:pr?pairMembers(pr).map(s=>s.id):sid0?[sid0]:[],type:evx.type||'practice',timeFixed:!!(ev||o.time)};
   F.confirmDelE=false;
   const later=ev?laterInSeries(ev):[];
   const places=recentPlaces();
@@ -1234,7 +1219,6 @@ function eventForm(o={}){
     ${ev?'':`<div class="tabs2"><button data-act="eTab" data-v="lesson" aria-pressed="${tab==='lesson'}">${L('プライベートレッスン','Private lesson')}</button><button data-act="eTab" data-v="event" aria-pressed="${tab==='event'}">${L('柔道の予定','Judo event')}</button></div>`}
     <div class="only-lesson">
       <div class="fld"><span class="lb">${L('だれと','Who')}</span><div id="e-pairs">${pairChips('ePair',F.e.sids)}</div><div class="chips">${studentsSorted().map(x=>`<button class="chip" data-act="eStu" data-id="${x.id}" aria-pressed="${F.e.sids.includes(x.id)}">${esc(x.name)}</button>`).join('')||`<span class="hint">${L('先に「生徒」タブで生徒を追加してください。','Add a student in the Students tab first.')}</span>`}</div></div>
-      <div id="e-carry"></div>
     </div>
     <div class="only-event">
       ${!ev&&!pf?`<button class="btn block ghost" data-act="importOpen" style="margin-bottom:14px">${L('案内（PDF・スクショ・文章）から自動で入れる','Fill in from a flyer, screenshot or text')}</button>`:''}
@@ -1302,9 +1286,6 @@ function refreshEv(){
     const each=n>=2?priceFor(E.sids[0],d,2):priceFor(E.sids[0],d,1), one=n>=2?each*2:each, reps=E.nRep||1;
     if(n)pb.innerHTML=pkLeft?`<span>${L(`回数券で受けます（残り ${pkLeft}回）`,`Uses the pack (${pkLeft} left)`)}<small>${L('代金は回数券を買ったときに受け取り済み','Already paid when the pack was bought')}</small></span><b>${L('回数券','Pack')}</b>`
       :`<span>${n>=2?L(`ペア ${d}分（1人 ${money(each)}）`,`Pair, ${d} min (${money(each)} each)`):L(`マンツーマン ${d}分`,`Private, ${d} min`)}<small>${reps>1?L(`${reps}回分で ${money(one*reps)}`,`${reps} lessons = ${money(one*reps)}`):L('支払いはレッスンの記録のときに','Payment is recorded when you log the lesson')}</small></span><b>${money(one)}</b>`;
-    const c=E.sids.map(sid=>E.carry&&byId(E.carry)?.sid===sid?byId(E.carry):pendingOf(sid)[0]).find(Boolean);
-    g('e-carry').innerHTML=c?`<div class="paybox" style="margin-bottom:14px"><label class="check"><input type="checkbox" id="e-usecarry" ${E.useCarry?'checked':''}> ${esc(stu(c.sid).name)}: ${L(`${md(c.date)} にキャンセルした分の振替にする`,`make-up for ${md(c.date)}`)}</label><div class="hint">${L(`やる予定だった内容${c.pay.mode==='per'&&c.pay.paid?'と前払いの代金':''}を引き継ぎます${c.pay.mode==='ticket'?'（回数券は減っていません）':''}。`,`Carries over the plan${c.pay.mode==='per'&&c.pay.paid?' and the prepayment':''}${c.pay.mode==='ticket'?' (the pack was not used)':''}.`)}</div></div>`:'';
-    E.carryObj=c||null;
   }
 }
 function saveEvent(scope){
@@ -1331,13 +1312,11 @@ function saveEvent(scope){
   if(isL){
     if(!E.sids.length){toast(L('生徒を選んでください','Pick a student'));return}
     const n=E.sids.length, plan=g('e-plan').value.trim();
-    const useC=E.carryObj&&g('e-usecarry')?.checked;
     const made=[];
     dates.forEach((d,i)=>{
       const gid=n>1?uid():null;
       E.sids.forEach(sid=>{
         const rec={id:uid(),sid,gid,seriesId:series,date:d,time,dur,place,status:'planned',waza:[],content:'',next:'',plan:i===0?plan:'',pay:defaultPay(sid,n,dur),cancel:null,from:null};
-        if(i===0&&useC&&E.carryObj.sid===sid)applyCarry(E.carryObj,rec);
         S.lessons.push(rec);made.push(rec);
       });
     });
@@ -1350,12 +1329,6 @@ function saveEvent(scope){
     if(E.pf)(E.pf.info?.deadlines||[]).forEach((dl,i)=>{if(E.dlSel.has(i)&&/^\d{4}-\d{2}-\d{2}$/.test(dl.date))S.events.push({id:uid(),type:'other',title:`${dl.label}（${title}）`,date:dl.date,time:'',dur:0,allDay:true,edate:'',place:'',memo:'',seriesId:null,deadline:true,parent:newIds[0]})});
     run(()=>{save();closeSheet();UI.anchor=date;render()},L('予定を入れました','Event added'),`${title} · ${rep||when(date,time)}`).then(()=>checkClashAfter(newIds));
   }
-}
-function applyCarry(c,rec){
-  if(c.pay.mode==='per'&&c.pay.paid)rec.pay={...c.pay};
-  else if(c.pay.mode==='ticket'){const pk=S.packages.find(p=>p.id===c.pay.pid);if(pk&&left(pk)>0&&!rec.gid)rec.pay={mode:'ticket',pid:pk.id}}
-  if(c.plan&&!rec.plan.includes(c.plan))rec.plan=[c.plan,rec.plan].filter(Boolean).join('\n');
-  c.pay={mode:'none'};c.cancel.carry='moved';c.cancel.to=rec.id;rec.from=c.id;
 }
 
 /* ---------- 案内から自動で入れる（Claude が読み取る・Edge Function my-schedule-ai） ---------- */
@@ -1490,7 +1463,7 @@ function clashForm(evIds){
     <div class="chips" style="margin-bottom:8px"><button class="chip" data-act="clashAll" data-v="1">${L('すべて選択','Select all')}</button><button class="chip" data-act="clashAll" data-v="0">${L('すべて外す','Select none')}</button></div>
     ${list.map(({e,ls})=>`<div class="fld"><span class="lb"><span class="pill evt" style="--c:${evtColor(e.type)}">${evtName(e.type)}</span> ${dl(e.date)}${e.edate?'〜'+md(e.edate):''} ${e.allDay?L('終日','all day'):`${e.time}–${fromMin(toMin(e.time)+e.dur)}`} ${esc(e.title)}</span>
       ${ls.map(l=>`<label class="todo" style="cursor:pointer"><input type="checkbox" class="cl-pick" data-k="${e.id}|${l.id}" checked><span class="tx"><b>${md(l.date)} ${l.time}–${fromMin(toMin(l.time)+l.dur)}</b> ${esc(names(group(l)))}${l.pay.mode==='per'&&l.pay.paid?` <span class="hint">${L('前払い済み','prepaid')}</span>`:''}</span></label>`).join('')}</div>`).join('')}
-    <p class="hint">${L(`「${nm}を優先」にすると、チェックしたレッスンを「予定変更（${nm}と重なった）」にします（繰り越さない。前払い分だけ振替待ちに残します）。チェックを外したレッスンは残します。`,`“${nm} first” marks the checked lessons as rescheduled (clashed with the ${nm}); nothing carries over except prepaid ones (kept as pending make-ups). Unchecked lessons stay.`)}</p>
+    <p class="hint">${L(`「${nm}を優先」にすると、チェックしたレッスンを「予定変更（${nm}と重なった）」にします（繰り越さない）。チェックを外したレッスンは残します。`,`“${nm} first” marks the checked lessons as rescheduled (clashed with the ${nm}); nothing carries over. Unchecked lessons stay.`)}</p>
     <div class="foot"><button class="btn block danger" data-act="clashEvent" id="cl-btn" style="background:var(--due);color:var(--card)">${clashBtnLabel(nm,F.clash.sel.size)}</button>
       <button class="btn block ghost" data-act="clashLesson">${L('レッスンを優先する（どちらも残す）','Lessons first (keep both)')}</button></div>`);
   F.clash.nm=nm;
@@ -1499,19 +1472,19 @@ const clashBtnLabel=(nm,n)=>L(`${nm}を優先：チェックした ${n}件のレ
 function rescheduleLessons(ls,ev){
   const all=ls.flatMap(group).filter(l=>l.status==='planned'), ids=all.map(l=>l.id);
   all.forEach(c=>{c.status='cancelled';c.cancel={reason:'こちらの都合',by:'coach',conflict:ev?{id:ev.id,title:ev.title,type:ev.type}:null,on:today(),carry:'none'};
-    if(c.pay.mode==='per'&&c.pay.paid)c.cancel.carry='pending';else c.pay={mode:'none'}});   // 11/8：繰り越さない（前払い分だけ振替待ちに残す）
-  return {moved:dedupe(all.filter(l=>l.cancel.carry==='moved')).length,pending:dedupe(all.filter(l=>l.cancel.carry==='pending')).length};
+    if(!(c.pay.mode==='per'&&c.pay.paid))c.pay={mode:'none'}});   // 12/7：振替はなし（前払いは受け取った記録だけ残す・売上には入らない）
+  return dedupe(all).length;
 }
 function clashResolve(eventFirst){
-  const {evIds,sel}=F.clash;let moved=0,pending=0,kept=0;
+  const {evIds,sel}=F.clash;let moved=0,kept=0;
   evIds.forEach(eid=>{const e=S.events.find(x=>x.id===eid);if(!e)return;
     const ls=clashLessons(e);
     const drop=eventFirst?ls.filter(l=>sel.has(eid+'|'+l.id)):[];
     const keep=ls.filter(l=>!drop.includes(l));
     e.lessonOk=[...new Set([...(e.lessonOk||[]),...keep.flatMap(group).map(l=>l.id)])];kept+=keep.length;
-    const r=rescheduleLessons(drop,e);moved+=r.moved;pending+=r.pending;
+    moved+=rescheduleLessons(drop,e);
   });
-  const sub=[moved?L(`${moved}件を次の予定に繰り越しました`,`${moved} carried over`):'',pending?L(`${pending}件は振替待ちにしました`,`${pending} waiting for a make-up`):'',kept?L(`${kept}件はそのまま残しました`,`${kept} kept`):''].filter(Boolean).join(L('・',' · '));
+  const sub=[moved?L(`${moved}件を予定変更にしました`,`${moved} marked as rescheduled`):'',kept?L(`${kept}件はそのまま残しました`,`${kept} kept`):''].filter(Boolean).join(L('・',' · '));
   run(()=>{save();closeSheet();render()},eventFirst?L(`${F.clash.nm}を優先しました`,`${F.clash.nm} comes first`):L('レッスンを優先しました','Lessons come first'),sub);
 }
 /* 予定を保存したあと、重なりがあれば決める画面を出す */
@@ -1533,7 +1506,7 @@ function skipDayForm(date){
     <div class="fld">${its.map(it=>{const o=it.o;const nm=it.kind==='lesson'?names(group(o)):o.title;return `<label class="todo" style="cursor:pointer"><input type="checkbox" class="sk-pick" data-id="${o.id}" ${F.skip.sel.has(o.id)?'checked':''}><span class="tx"><b>${it.allDay?L('終日','All day'):o.time}</b> ${esc(nm)}${it.kind==='lesson'?` <span class="hint">${L('プライベート','private')}${o.pay.mode==='per'&&o.pay.paid?L('・前払い済み',' · prepaid'):''}</span>`:` <span class="pill evt" style="--c:${it.c}">${evtName(o.type)}</span>`}${o.seriesId?' <span class="hint">↻</span>':''}</span></label>`}).join('')}</div>
     ${hasL?`<div class="fld"><span class="lb">${L('理由','Reason')}</span><div class="chips">${['こちらの都合','体調不良','その他'].map(r=>`<button class="chip" data-act="skReason" data-v="${r}" aria-pressed="${r===F.skip.reason}">${tReason(r)}</button>`).join('')}</div>
       <div id="sk-conf" style="margin-top:8px">${conflictChips(date,F.skip.conf)}</div>
-      <p class="hint" style="margin:8px 0 0">${L('プライベートレッスンは「予定変更」として残します（繰り越さない。前払い分だけ振替待ちに残します）。','Private lessons are kept as “rescheduled”; nothing carries over except prepaid ones (kept as pending make-ups).')}</p></div>`:''}
+      <p class="hint" style="margin:8px 0 0">${L('プライベートレッスンは「予定変更」として残します（繰り越さない）。','Private lessons are kept as “rescheduled”; nothing carries over.')}</p></div>`:''}
     <p class="hint">${L('繰り返しの予定（↻）は、この日の分だけ消えます。ほかの日はそのままです。','For repeating items (↻), only this day is removed.')}</p>
     <div class="foot"><button class="btn block danger" data-act="skipSave" id="sk-btn" style="background:var(--due);color:var(--card)">${L(`${F.skip.sel.size}件を消す`,`Clear ${F.skip.sel.size}`)}</button></div>`);
 }
@@ -1541,21 +1514,17 @@ function skipSave(){
   const {date,sel}=F.skip;
   const its=skippable(date).filter(it=>sel.has(it.o.id));
   if(!its.length){toast(L('消す予定を選んでください','Pick something to clear'));return}
-  let del=0,kept=0,carried=0;
+  let del=0;
   const evIds=its.filter(it=>it.kind==='event').map(it=>it.o.id);
   S.events=S.events.filter(e=>!evIds.includes(e.id));del+=evIds.length;
   const ls=its.filter(it=>it.kind==='lesson').flatMap(it=>group(it.o)).filter(l=>l.status==='planned');
-  const ids=ls.map(l=>l.id), remove=[];
   const reason=F.skip.reason, conflict=reason==='こちらの都合'?confOf(F.cxl.conf):null;
   ls.forEach(c=>{
     c.status='cancelled';c.cancel={reason,by:reason==='こちらの都合'?'coach':'student',conflict,on:today(),carry:'none'};
-    if(c.pay.mode==='per'&&c.pay.paid){c.cancel.carry='pending';kept++}else c.pay={mode:'none'};   // 11/8：繰り越さない（前払い分だけ振替待ちに残す）
+    if(!(c.pay.mode==='per'&&c.pay.paid))c.pay={mode:'none'};   // 12/7：振替はなし（前払いは受け取った記録だけ残す）
   });
-  S.lessons.forEach(l=>{if(l.cancel?.to&&remove.includes(l.cancel.to)){l.cancel.carry='pending';delete l.cancel.to}});
-  S.lessons=S.lessons.filter(l=>!remove.includes(l.id));
-  del+=dedupe(ls.filter(l=>remove.includes(l.id))).length;
-  carried=dedupe(ls.filter(l=>l.cancel.carry==='moved')).length;kept=dedupe(ls.filter(l=>l.cancel.carry==='pending')).length;
-  const sub=[del?L(`柔道の予定 ${del}件を消しました`,`${del} event(s) removed`):'',carried?L(`${carried}件を次の予定に繰り越しました`,`${carried} carried over`):'',kept?L(`${kept}件は振替待ちに残しました`,`${kept} kept as pending make-ups`):''].filter(Boolean).join(L('・',' · '));
+  const n=dedupe(ls).length;
+  const sub=[del?L(`柔道の予定 ${del}件を消しました`,`${del} event(s) removed`):'',n?L(`レッスン ${n}件を予定変更にしました`,`${n} lesson(s) marked as rescheduled`):''].filter(Boolean).join(L('・',' · '));
   run(()=>{save();closeSheet();render()},L(`${dl(date)} の予定を片づけました`,`${dl(date)} cleared`),sub);
 }
 
@@ -1573,53 +1542,30 @@ const confOf=id=>{const e=S.events.find(x=>x.id===id);return e?{id:e.id,title:e.
 /* キャンセル */
 function cancelForm(id,coach){
   const l=byId(id), grp=group(l);
-  const nxt=nextPlanned(l);
   const ev0=conflictsOn(l.date)[0];
   F.cxl={id,reason:coach?'こちらの都合':REASONS[0],conf:coach&&ev0?ev0.id:''};
-  openSheet(coach?L('予定を消す（次に繰り越す）','Remove lesson (carry over)'):L('キャンセルにする','Cancel lesson'),`
+  openSheet(coach?L('予定変更にする','Mark as rescheduled'):L('キャンセルにする','Cancel lesson'),`
     <div class="prev"><b>${dl(l.date)} ${l.time}–</b>${esc(names(grp))}${l.plan?`<br>${L('予定','Plan')}: ${esc(l.plan)}`:''}</div>
     ${grp.length>1?`<div class="fld"><span class="lb">${L('誰が休みますか','Who is out?')}</span><div class="radio">
       <label><input type="radio" name="who" value="all" checked> ${L('2人とも（このレッスンをなくす）','Both (no lesson)')}</label>
       ${grp.map(x=>`<label><input type="radio" name="who" value="${x.sid}"> ${L(`${esc(stu(x.sid).name)} だけ`,`Only ${esc(stu(x.sid).name)}`)}<small>${L('もう1人はマンツーマンとして続けます','The other student continues as a private lesson')}</small></label>`).join('')}</div></div>`:''}
     <div class="fld"><span class="lb">${L('理由','Reason')}</span><div class="chips">${REASONS.map(r=>`<button class="chip" data-act="cxReason" data-v="${r}" aria-pressed="${r===F.cxl.reason}">${tReason(r)}</button>`).join('')}</div>
       <div id="cx-conf" style="margin-top:8px" ${F.cxl.reason==='こちらの都合'?'':'hidden'}>${conflictChips(l.date,F.cxl.conf)}</div></div>
-    <div class="fld"><span class="lb">${L('繰り越し','Carry over')}</span><div class="radio">
-      ${nxt?`<label><input type="radio" name="carry" value="next"> ${L(`次の予定（${dl(nxt.date)}）に繰り越す`,`Carry over to the next lesson (${dl(nxt.date)})`)}<small>${L('やる予定だった内容と、前払い分を次の予定に引き継ぎます','Moves the plan and any prepayment to the next lesson')}</small></label>`:''}
-      <label><input type="radio" name="carry" value="new"> ${L('振替の日にちを決める','Pick a make-up date')}<small>${L('新しく予定を入れて、内容と支払いを引き継ぎます','Schedules a new lesson with the plan and payment carried over')}</small></label>
-      <div class="two" id="cx-newbox" hidden><div class="fld" style="margin:0"><label for="cx-date">${L('振替の日付','Make-up date')}</label><input type="date" id="cx-date" value="${addDays(l.date,7)}"></div><div class="fld" style="margin:0"><span class="lb">${L('時間','Time')}</span>${timeSel('cx-t',l.time)}</div></div>
-      <label><input type="radio" name="carry" value="later"> ${L('振替の日にちはあとで決める','Decide the make-up later')}<small>${L('ホームに「振替待ち」として残り、次に予定を入れると自動で振替になります','Stays on Home as a pending make-up; the next lesson you add becomes the make-up')}</small></label>
-      <label><input type="radio" name="carry" value="none" checked> ${L('繰り越さない（ふつうはこれ）','Don’t carry over (default)')}</label>
+    <div class="fld">
       <div id="cx-feebox" class="paybox"><label class="check"><input type="checkbox" id="cx-fee"> ${L('キャンセル料をいただく','Charge a cancellation fee')}</label><div class="two"><div class="fld" style="margin:0"><label for="cx-amt">${L('金額（$）','Amount ($)')}</label><input type="number" id="cx-amt" inputmode="decimal" value="${l.pay.mode==='per'?l.pay.amount:priceFor(l.sid,l.dur,grp.length)}"></div></div></div>
-    </div></div>
+    </div>
     <p class="hint">${L('回数券はキャンセルでは減りません。','Cancelling never uses a lesson from the pack.')}</p>
     <button class="btn block danger" data-act="cancelSave" style="background:var(--due);color:var(--card)">${coach?L('予定変更にする','Mark as rescheduled'):L('キャンセルにする','Cancel lesson')}</button>`);
-}
-function nextPlanned(l,ex=[]){return sortL(S.lessons.filter(x=>x.sid===l.sid&&x.status==='planned'&&x.id!==l.id&&!ex.includes(x.id)&&(x.date+x.time)>(l.date+l.time)))[0]}
-function moveTo(c,t){
-  if(c.plan)t.plan=[c.plan,t.plan].filter(Boolean).join('\n');
-  if(c.pay.mode==='per'&&c.pay.paid){
-    if(t.pay.mode==='per'&&!t.pay.paid){t.pay={...c.pay}}
-    else{c.cancel.carry='pending';return false} // 次も支払い済みなら、振替待ちとして残す
-  }
-  c.pay={mode:'none'};c.cancel.carry='moved';c.cancel.to=t.id;t.from=c.id;return true;
 }
 function cancelSave(){
   const l=byId(F.cxl.id), grp=group(l);
   const who=document.querySelector('input[name="who"]:checked')?.value||'all';
-  const opt=document.querySelector('input[name="carry"]:checked').value;
   const targets=who==='all'?grp:grp.filter(x=>x.sid===who);
-  const ids=targets.map(x=>x.id);
   let msg='';
-  const ng=opt==='new'&&targets.length>1?uid():null;
   targets.forEach(c=>{
     c.status='cancelled';c.cancel={reason:F.cxl.reason,by:F.cxl.reason==='こちらの都合'?'coach':'student',conflict:F.cxl.reason==='こちらの都合'?confOf(F.cxl.conf):null,on:today(),carry:'none'};
-    if(opt==='next'){const t=nextPlanned(c,ids);if(t){moveTo(c,t);msg=L(`次の予定 ${md(t.date)} に繰り越しました`,`Carried over to ${dl(t.date)}`)}else{c.cancel.carry='pending';msg=L('振替待ちにしました','Marked as pending make-up')}}
-    else if(opt==='new'){const d=g('cx-date').value||addDays(c.date,7);const t={id:uid(),sid:c.sid,gid:ng,date:d,time:readT('cx-t'),place:c.place||'',seriesId:null,dur:c.dur,status:'planned',waza:[],content:'',next:'',plan:'',pay:defaultPay(c.sid,targets.length,c.dur),cancel:null,from:null};S.lessons.push(t);moveTo(c,t);msg=L(`振替を ${dl(d)} に入れました`,`Make-up scheduled: ${dl(d)}`)}
-    else if(opt==='later'){c.cancel.carry='pending';msg=L('ホームの「振替待ち」に残しました','Listed on Home under make-ups to schedule')}
-    else{
-      if(g('cx-fee').checked){const wasPaid=c.pay.mode==='per'&&c.pay.paid;c.pay={mode:'per',amount:+g('cx-amt').value||0,paid:wasPaid,method:wasPaid?c.pay.method:'',paidOn:wasPaid?c.pay.paidOn:''};c.cancel.fee=true;msg=wasPaid?L('前払い分をキャンセル料にしました','Prepayment kept as the cancellation fee'):L('キャンセル料を未払いに入れました','Cancellation fee added to payments due')}
-      else{c.pay={mode:'none'};msg=L('繰り越しはしません','Not carried over')}
-    }
+    if(g('cx-fee').checked){const wasPaid=c.pay.mode==='per'&&c.pay.paid;c.pay={mode:'per',amount:+g('cx-amt').value||0,paid:wasPaid,method:wasPaid?c.pay.method:'',paidOn:wasPaid?c.pay.paidOn:''};c.cancel.fee=true;msg=wasPaid?L('前払い分をキャンセル料にしました','Prepayment kept as the cancellation fee'):L('キャンセル料を未払いに入れました','Cancellation fee added to payments due')}
+    else if(!(c.pay.mode==='per'&&c.pay.paid))c.pay={mode:'none'};   // 12/7：振替はなし（前払いは受け取った記録だけ残す）
   });
   if(who!=='all'){const rest=grp.filter(x=>x.sid!==who);if(rest.length===1){rest[0].gid=null;if(rest[0].pay.mode==='per'&&!rest[0].pay.paid)rest[0].pay.amount=priceFor(rest[0].sid,rest[0].dur,1)}targets.forEach(x=>x.gid=null)}
   run(()=>{save();closeSheet();render()},F.cxl.reason==='こちらの都合'?L('予定変更にしました','Marked as rescheduled'):L('キャンセルにしました','Lesson cancelled'),msg);
@@ -1864,13 +1810,12 @@ document.addEventListener('click',e=>{
     case 'fPkg':F.pay[sid].pid=id;renderPay();break;
     case 'fMethod':F.pay[sid].method=v;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));break;
     case 'fMethodK':F.method=v;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));break;
-    case 'fCarry':{if(b.checked)F.carry[sid]=pendingOf(sid)[0]?.id;else delete F.carry[sid];renderPay();break}
     case 'saveLesson':saveLesson(b.dataset.as);break;
     case 'delLesson':{
       const base=Object.values(F.ids), first=byId(base[0]);
       const later=first&&first.status==='planned'?laterLessons(base):[];
       const doDel=sc=>{const ids=[...base,...(sc==='after'?later.flatMap(group).map(x=>x.id):[])];
-        S.lessons.forEach(l=>{if(l.cancel?.to&&ids.includes(l.cancel.to)){l.cancel.carry='pending';delete l.cancel.to}});
+        S.lessons.forEach(l=>{if(l.cancel?.to&&ids.includes(l.cancel.to)){l.cancel.carry='none';delete l.cancel.to}});
         S.lessons=S.lessons.filter(l=>!ids.includes(l.id));run(()=>{save();closeSheet();render()},L('消しました','Deleted'),sc==='after'?L(`これ以降の ${later.length}件も消しました`,`Also deleted the ${later.length} following`):'')};
       if(later.length){askScope('delete',later.length,doDel);return}
       if(!F.confirmDel){F.confirmDel=true;b.textContent=L('もう一度押すと消えます','Tap again to delete');return}
@@ -1890,7 +1835,6 @@ document.addEventListener('click',e=>{
         if(x.pay.mode==='none')x.pay=defaultPay(x.sid,n,x.dur);
         x.status='planned';x.cancel=null});
       run(()=>{save();closeSheet();render()},n>1&&back.length>1?L(`${names(g)} を2人とも予定に戻しました`,`Both back to scheduled: ${names(g)}`):L('予定に戻しました','Back to scheduled'));break}
-    case 'schedCarry':{const c=byId(id);closeSheet();eventForm({kind:'lesson',sid:c.sid,carry:c.id,date:addDays(today(),1),time:c.time});break}
     case 'csv':csvSheet(v);break;
     case 'dlCsv':{const blob=new Blob(['\ufeff'+g('csv-text').value],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(blob);const a2=document.createElement('a');a2.href=u;a2.download=b.dataset.name;document.body.appendChild(a2);a2.click();a2.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast(L('✓ 保存しました','✓ Saved'));break}
     case 'copyCsv':{const ta=g('csv-text');const fb=()=>{ta.select();toast(L('選択しました','Selected'),L('⌘C（コピー）で写せます','Press ⌘C to copy'))};
@@ -1921,7 +1865,6 @@ document.addEventListener('change',e=>{
     if(P==='f'){recalcAmounts();renderPay()}else refreshEv()}
   if(id==='e-date'||id==='e-allday'||id==='rp'||id==='rp-mode'||id==='rp-count'||id==='rp-until')refreshEv();
   if(id==='e-st'&&F.e)F.e.timeFixed=true;
-  if(e.target.name==='carry'){g('cx-newbox').hidden=e.target.value!=='new';g('cx-feebox').hidden=e.target.value!=='none'}
   if(e.target.name==='price')g('s-cbox').hidden=e.target.value!=='custom';
   if(id==='st-remind'){S.settings.remind=e.target.value;run(()=>save(),e.target.value==='off'?L('通知を止めました','Notifications turned off'):L(`通知の時刻を ${e.target.value} にしました`,`Notification time set to ${e.target.value}`),e.target.value==='off'?'':L('前の日のこの時刻に、翌日の予定が届きます','Tomorrow’s schedule arrives at this time the night before'))}
 });
