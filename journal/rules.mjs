@@ -77,7 +77,8 @@ export function localParts(ms, tz) {
  * events: [{id, title, start, end, allDay}]（本部の calendar().events）
  * 今日（その場所の日付）から days 日後までに始まる、柔道の練習だけ。同じ予定は同じ id
  */
-export function calendarRows(events, { days = 14, now = Date.now(), tz, isPractice = isPracticeTitle } = {}) {
+// cleanTitle（12/8）：予定の名前を日誌の題にする前に通す（名前を伏せる等。渡さなければそのまま＝前と同じ）
+export function calendarRows(events, { days = 14, now = Date.now(), tz, isPractice = isPracticeTitle, cleanTitle = (t) => t } = {}) {
   const today = localParts(now, tz).date, until = now + days * 864e5, out = new Map();
   for (const e of events || []) {
     if (!e || e.allDay || !isPractice(e.title || '')) continue;
@@ -86,7 +87,7 @@ export function calendarRows(events, { days = 14, now = Date.now(), tz, isPracti
     const a = localParts(s, tz);
     if (a.date < today) continue;
     const id = calendarMenuId(a.date, e);
-    if (!out.has(id)) out.set(id, { id, date: a.date, title: clip(String(e.title || '').trim(), 120), start_time: a.hm,
+    if (!out.has(id)) out.set(id, { id, date: a.date, title: clip(String(cleanTitle(String(e.title || '').trim()) || '').trim(), 120), start_time: a.hm,
       end_time: isNaN(en) || en <= s ? null : localParts(en, tz).hm, items: [], from_kind: 'calendar', from_id: clip(eventKey(e), 80) });
   }
   return [...out.values()].sort((x, y) => (x.date + x.start_time).localeCompare(y.date + y.start_time));

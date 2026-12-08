@@ -75,14 +75,60 @@ function splitWhere(text) {
   return { event: event.trim(), match: match.trim() };
 }
 
+// 柔道ノートの選手・保護者の名前の一覧（12/8：くん・さんなし・英字の名前も拾うため）
+// ・公開版は cloud.js がログイン後にコーチの権限で読みこんで渡す（端末には残さない＝メモリの中だけ）
+// ・一覧がない時（電波なし・Mac の試作）は、くん・さん等の見分け方だけで見る
+let KNOWN = [];
+const isLatin = (s) => /^[A-Za-z][A-Za-z'’ -]*$/.test(s);
+// 技の名前と重なる名字（大内刈り・小内刈り など）は、後ろが技の字なら名前とみなさない
+const WAZA_AFTER = /^(刈|返|巻|股|落|払|車|固|絞|投|背負)/;
+export function setKnownNames(list) {
+  const parts = new Set();
+  for (const full of list || []) {
+    const s = String(full || '').normalize('NFKC').trim();
+    if (!s) continue;
+    const words = s.split(/[\s・･.,]+/).filter(Boolean);
+    // 名字・名前・つなげた形。漢字・かなは2字以上、英字は3字以上（短い語のまちがいを減らす）
+    for (const w of new Set([...words, words.join(''), words.join(' ')])) {
+      if (isLatin(w) ? w.replace(/\s/g, '').length >= 3 : w.length >= 2) parts.add(w);
+    }
+  }
+  KNOWN = [...parts].sort((a, b) => b.length - a.length);
+}
+export const knownNameCount = () => KNOWN.length;
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // 選手の名前らしきもの（イニシャルにしてほしい所）を見つける
+// 12/8 強くした：①くん・さん等つき（前から）②英字の名前＋san/kun・Mr./Ms.（一覧がなくても）③柔道ノートの選手名の一覧と照らす（呼び捨て・英字も）
 export function findNameLike(text) {
+  const src = String(text || '');
   const out = new Set();
-  for (const m of String(text || '').matchAll(/([一-龥々]{1,4}|[ァ-ヶー]{2,8}|[ぁ-ん]{2,4})(さん|くん|君|ちゃん|選手)/g)) {
+  for (const m of src.matchAll(/([一-龥々]{1,4}|[ァ-ヶー]{2,8}|[ぁ-ん]{2,4})(さん|くん|君|ちゃん|選手)/g)) {
     if (/^(選手|相手|自分|みんな|全員|先生|監督|コーチ|審判|先輩|後輩|お母|お父|親御)/.test(m[1])) continue;
     // 「行くんじゃなくて」の「くん」は名前ではない（tidy.mjs の isVerbKun と同じ見分け方・11/4）
     if (m[2] === 'くん' && /^[一-龥]$/.test(m[1]) && /^(じゃ|だ(?!け)|です|でしょ|なら)/.test(m.input.slice(m.index + m[0].length))) continue;
+    // 「ちゃんと」は名前ではない（tidy.mjs と同じ見分け方）
+    if (m[2] === 'ちゃん' && /^[ぁ-ん]+$/.test(m[1]) && /^と/.test(m.input.slice(m.index + m[0].length))) continue;
     out.add(m[0]);
+  }
+  // 英字の名前＋敬称（Ken-kun / Ken san / Kenくん）・Mr. Smith
+  for (const m of src.matchAll(/\b([A-Z][a-z]{1,15})(?:[\s-]?(?:san|kun|chan)\b|\s?(?:さん|くん|君|ちゃん))/g)) {
+    if (!/^(Coach|Sensei|Mom|Dad)$/.test(m[1])) out.add(m[0].trim());
+  }
+  for (const m of src.matchAll(/\b(?:Mr|Ms|Mrs|Miss)\.?\s+[A-Z][a-z]{1,20}\b/g)) out.add(m[0]);
+  // 柔道ノートの選手名の一覧と照らす（くん・さんなし・呼び捨てでも拾う）
+  if (KNOWN.length) {
+    const norm = src.normalize('NFKC');
+    for (const w of KNOWN) {
+      const lat = isLatin(w);
+      // 英字は大文字で始まる時だけ（Will・May のようなふつうの英語とまちがえない）
+      const re = lat ? new RegExp(`(?<![A-Za-z])${reEsc(w)}(?![A-Za-z])`, 'gi') : new RegExp(reEsc(w), 'g');
+      for (const m of norm.matchAll(re)) {
+        if (lat && !/^[A-Z]/.test(m[0])) continue;
+        if (!lat && WAZA_AFTER.test(norm.slice(m.index + m[0].length))) continue;
+        if (![...out].some((x) => x.normalize('NFKC').includes(m[0]))) out.add(m[0]);
+      }
+    }
   }
   return [...out];
 }

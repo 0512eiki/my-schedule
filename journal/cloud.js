@@ -125,6 +125,17 @@ body.jr-locked{overflow:hidden}
     ME = { uid: user.id, login };
     const who = document.getElementById('jrWho'); if (who) who.textContent = login;
     hideGate(); readyRes(ME);
+    loadNames();
+  }
+  // 12/8：名前チェック（findNameLike）用に、柔道ノートの選手・保護者の名前を読む
+  // コーチの権限で見えるチームの分だけ・読むだけ。端末には残さない（メモリの中だけ）。読めなければ、くん・さん等の見分け方だけで見る
+  async function loadNames() {
+    try {
+      const { data, error } = await sb.from('profiles').select('display_name,guardian_name,role').in('role', ['athlete', 'guardian']);
+      if (error || !data) return;
+      const P = await import('./review-parse.mjs');
+      P.setKnownNames(data.flatMap((p) => [p.display_name, p.guardian_name]).filter(Boolean));
+    } catch {}
   }
   // ログインが切れた（ほかのアプリでログアウトした等）→ ログイン画面。書いた分は端末に残して、入り直したら送る
   function needLogin(msg = 'もう一度ログインしてください') {
