@@ -922,7 +922,7 @@ function stuDetail(){
     </div>
     <div style="display:grid;gap:14px">
       <section class="card"><h2>${L('回数券','Lesson packs')} <button class="btn sm" data-act="newPkg" data-sid="${s.id}">${L('＋ 回数券を追加','＋ Add pack')}</button></h2>
-        ${pk.length?pk.map(p=>{const u=used(p.id),r=p.count-u;return `<div class="pkg"><div class="what"><div class="nm">${L(`${p.count}回分`,`${p.count} lessons`)} <span class="num" style="font-weight:400;color:var(--muted)">${money(p.price)}</span></div><div class="sub">${L(`${md(p.date)} 購入`,`Bought ${md(p.date)}`)}・${p.paid?L(`${esc(tMethod(p.method))}で受け取り済み`,`paid by ${esc(tMethod(p.method))}`):`<span style="color:var(--due)">${L('未払い','Unpaid')}</span>`}</div><div class="bar"><i style="width:${Math.min(100,u/p.count*100)}%"></i></div></div><span class="pill ${r<=0?'off':r<=2?'warn':'ticket'}">${r<=0?L('使い切り','Used up'):L(`残り ${r}回`,`${r} left`)}</span></div>`}).join(''):`<div class="empty">${L('回数券はありません。毎回お支払いの生徒はこのままで大丈夫です。','No packs. Students who pay each time don’t need one.')}</div>`}
+        ${pk.length?pk.map(p=>{const u=used(p.id),r=p.count-u;return `<div class="pkg"><div class="what"><div class="nm">${L(`${p.count}回分`,`${p.count} lessons`)} <span class="num" style="font-weight:400;color:var(--muted)">${money(p.price)}</span></div><div class="sub">${L(`${md(p.date)} 購入`,`Bought ${md(p.date)}`)}・${p.paid?L(`${esc(tMethod(p.method))}で受け取り済み`,`paid by ${esc(tMethod(p.method))}`):`<span style="color:var(--due)">${L('未払い','Unpaid')}</span>`}</div><div class="bar"><i style="width:${Math.min(100,u/p.count*100)}%"></i></div></div><span class="pill ${r<=0?'off':r<=2?'warn':'ticket'}">${r<=0?L('使い切り','Used up'):L(`残り ${r}回`,`${r} left`)}</span><button class="btn sm ghost" data-act="editPkg" data-sid="${s.id}" data-id="${p.id}">${L('直す','Edit')}</button></div>`}).join(''):`<div class="empty">${L('回数券はありません。毎回お支払いの生徒はこのままで大丈夫です。','No packs. Students who pay each time don’t need one.')}</div>`}
       </section>
       <section class="card"><h2>${L('よく練習している技','Most practiced')}</h2>${top.length?`<div class="chips">${top.map(([w,c])=>`<span class="tag">${esc(tWaza(w))} <span class="num">${c}</span></span>`).join('')}</div>`:`<div class="empty">${L('記録が増えるとここに出ます。','Shows up as you log lessons.')}</div>`}</section>
       <section class="card"><h2>${L('これまでのレッスン','Lesson history')} <button class="btn sm ghost" data-act="newLesson" data-sid="${s.id}">${L('＋ 記録','＋ Log')}</button></h2>
@@ -1605,21 +1605,24 @@ function settingsForm(){
     <div class="fld" style="margin-top:22px"><span class="lb">${L('アカウント','Account')}</span><div class="chips" style="align-items:center"><span>${L('ログイン中：','Signed in as ')}<b>${esc(SESSION?.login||'')}</b></span><button class="btn sm ghost" data-act="logout">${L('ログアウト','Sign out')}</button></div></div>`);
   refreshPushState();
 }
-function pkgForm(sid){
-  const s=stu(sid);
-  F.method='現金';
-  const per=priceFor(sid,s.dur,1);
-  openSheet(L('回数券を追加','Add lesson pack'),`
-    <div class="prev"><b>${esc(s.name)}</b>${L('先にいただいた回数分を登録します。レッスンをした日に残りが1回減ります（キャンセルでは減りません）。','Record lessons paid in advance. One is used each time a lesson happens (not when cancelled).')}</div>
-    <div class="fld"><span class="lb">${L('回数','Lessons')}</span><div class="chips">${[4,5,8,10].map(n=>`<button class="chip" data-act="pkgN" data-v="${n}" data-per="${per}" aria-pressed="${n===10}">${N(n,'回','lesson')}</button>`).join('')}</div></div>
-    <div class="two"><div class="fld"><label for="k-count">${L('回数','Lessons')}</label><input type="number" id="k-count" inputmode="numeric" value="10"></div>
-    <div class="fld"><label for="k-price">${L('合計金額（$）','Total ($)')}</label><input type="number" id="k-price" inputmode="decimal" value="${per*10}"></div>
-    <div class="fld"><label for="k-date">${L('購入日','Purchase date')}</label><input type="date" id="k-date" value="${today()}"></div></div>
-    <div class="hint" style="margin:-6px 0 12px">${L(`1回 ${s.dur}分 ${money(per)} × 回数で計算しています。割引するときは合計金額を直してください。`,`Calculated as ${money(per)} per ${s.dur}-min lesson × count. Edit the total to give a discount.`)}</div>
-    <div class="fld"><label class="check"><input type="checkbox" id="k-paid" checked> ${L('代金は受け取り済み','Payment received')}</label></div>
-    <div id="k-mbox">${methodChips('fMethodK',F.method)}<label class="check" style="margin-bottom:14px"><input type="checkbox" id="k-prior"> ${priorLabel()}</label></div>
-    <button class="btn block" data-act="savePkg" data-sid="${sid}">${L('追加する','Add')}</button>`);
+function pkgForm(sid,pid){
+  const s=stu(sid), p=pid?S.packages.find(x=>x.id===pid):null, u=p?used(p.id):0;
+  F.method=p?.method||'現金';F.pkg={id:p?.id||null,confirmDel:false};
+  const per=priceFor(sid,s.dur,1), n0=p?p.count:10;
+  openSheet(p?L('回数券を直す','Edit lesson pack'):L('回数券を追加','Add lesson pack'),`
+    <div class="prev"><b>${esc(s.name)}</b>${p?L(`この回数券は ${u}回 使っています。回数・金額・日にちを直すと、残りの回数と売上も直した数で計算し直します。`,`${u} lesson(s) used so far. Remaining lessons and income are recalculated from what you enter.`):L('先にいただいた回数分を登録します。レッスンをした日に残りが1回減ります（キャンセルでは減りません）。','Record lessons paid in advance. One is used each time a lesson happens (not when cancelled).')}</div>
+    <div class="fld"><span class="lb">${L('回数','Lessons')}</span><div class="chips">${[1,4,5,8,10].map(n=>`<button class="chip" data-act="pkgN" data-v="${n}" data-per="${per}" aria-pressed="${n===n0}">${N(n,'回','lesson')}</button>`).join('')}</div></div>
+    <div class="two"><div class="fld"><label for="k-count">${L('回数','Lessons')}</label><input type="number" id="k-count" inputmode="numeric" min="1" step="1" value="${n0}"></div>
+    <div class="fld"><label for="k-price">${L('合計金額（$）','Total ($)')}</label><input type="number" id="k-price" inputmode="decimal" min="0" value="${p?p.price:per*10}"></div>
+    <div class="fld"><label for="k-date">${L('購入日','Purchase date')}</label><input type="date" id="k-date" value="${p?p.date:today()}"></div></div>
+    <div class="hint" style="margin:-6px 0 12px">${L(`1回分からでも入れられます。回数のボタンを押すと 1回 ${s.dur}分 ${money(per)} × 回数 で合計を入れます。割引するときは合計金額を直してください。`,`Any count from 1. The buttons fill in ${money(per)} per ${s.dur}-min lesson × count. Edit the total to give a discount.`)}</div>
+    <div class="fld"><label class="check"><input type="checkbox" id="k-paid" ${!p||p.paid?'checked':''}> ${L('代金は受け取り済み','Payment received')}</label></div>
+    <div id="k-mbox" ${p&&!p.paid?'hidden':''}>${methodChips('fMethodK',F.method)}<label class="check" style="margin-bottom:14px"><input type="checkbox" id="k-prior" ${p?.prior?'checked':''}> ${priorLabel()}</label></div>
+    <button class="btn block" data-act="savePkg" data-sid="${sid}">${p?L('保存する','Save'):L('追加する','Add')}</button>
+    ${p?`<button class="btn block danger" style="margin-top:10px" data-act="delPkg" data-sid="${sid}">${L('この回数券を消す','Delete this pack')}</button><div class="hint" style="margin-top:6px">${pkgLinked(p.id).length?L(`この回数券で入れたレッスンが ${pkgLinked(p.id).length}件 あります。消すと、同じ生徒のほかの回数券（残りがあるもの）に移し、なければ「未払い（1回分の料金）」にもどします。`,`${pkgLinked(p.id).length} lesson(s) use this pack. Deleting moves them to another pack with lessons left, or back to “unpaid” at the normal rate.`):L('この回数券を使ったレッスンはありません。','No lessons use this pack.')}</div>`:''}`);
 }
+/* その回数券で入れたレッスン（した・予定。キャンセルは数えない） */
+const pkgLinked=pid=>S.lessons.filter(l=>l.pay.mode==='ticket'&&l.pay.pid===pid&&l.status!=='cancelled');
 function receiveForm(kind,id){
   F.method='現金';
   const items=kind==='stu'?unpaidLessons().filter(l=>l.sid===id):[];
@@ -1783,12 +1786,31 @@ document.addEventListener('click',e=>{
     case 'newPkg':pkgForm(sid);break;
     case 'pkgN':document.querySelectorAll('[data-act="pkgN"]').forEach(x=>x.setAttribute('aria-pressed',x===b));g('k-count').value=v;g('k-price').value=b.dataset.per*v;break;
     case 'savePkg':{
-      const paid=g('k-paid').checked;
-      const p={id:uid(),sid,count:+g('k-count').value||10,price:+g('k-price').value||0,date:g('k-date').value||today(),paid,method:paid?F.method:''};
+      const paid=g('k-paid').checked, count=+g('k-count').value, price=+g('k-price').value, date=g('k-date').value||today();
+      if(!Number.isInteger(count)||count<1){toast(L('回数は 1 以上の数で入れてください','Enter a count of 1 or more'));g('k-count').focus();return}
+      if(!(price>=0)){toast(L('合計金額を入れてください','Enter the total'));g('k-price').focus();return}
+      const old=F.pkg?.id?S.packages.find(x=>x.id===F.pkg.id):null;
+      if(old){const u=used(old.id);
+        if(count<u){toast(L(`この回数券はもう ${u}回 使っています`,`${u} lessons already used`),L(`回数は ${u} 以上にしてください`,`Use ${u} or more`));g('k-count').focus();return}
+        const paidOn=paid?(old.paid&&old.paidOn&&old.paidOn!==old.date?old.paidOn:date):'';
+        Object.assign(old,{count,price,date,paid,method:paid?F.method:'',paidOn});
+        if(paid&&g('k-prior').checked)old.prior=true;else delete old.prior;
+        run(()=>{save();closeSheet();render()},L('回数券を直しました','Pack updated'),L(`${count}回分 ${money(price)}・残り ${count-u}回`,`${count} lessons ${money(price)} · ${count-u} left`));break}
+      const p={id:uid(),sid,count,price,date,paid,method:paid?F.method:''};
       if(paid){p.paidOn=p.date;if(g('k-prior').checked)p.prior=true}
       S.packages.push(p);
       S.lessons.forEach(l=>{if(l.sid===p.sid&&l.status==='planned'&&!l.gid&&!(l.pay.mode==='per'&&l.pay.paid)&&l.pay.mode!=='ticket')l.pay={mode:'ticket',pid:p.id}});
       run(()=>{save();closeSheet();render()},L(`${p.count}回券を追加しました`,`Added a ${p.count}-lesson pack`),paid?(p.prior?L('以前に受け取った分（売上には入れません）','Received before (not counted in income)'):L(`${money(p.price)}・売上にはレッスンのたびに1回分（${money(p.price/p.count)}）ずつ入ります`,`${money(p.price)} · counted ${money(p.price/p.count)} per lesson`)):L('未払いとしてホームに出ます','Shows on Home as payment due'));break}
+    case 'editPkg':pkgForm(sid,id);break;
+    case 'delPkg':{
+      const p=S.packages.find(x=>x.id===F.pkg?.id);if(!p)return;
+      if(!F.pkg.confirmDel){F.pkg.confirmDel=true;b.textContent=L('もう一度押すと消えます','Tap again to delete');return}
+      S.packages=S.packages.filter(x=>x.id!==p.id);
+      let moved=0,back=0;
+      sortL(pkgLinked(p.id)).forEach(l=>{const to=S.packages.find(x=>x.sid===l.sid&&left(x)>0);
+        if(to){l.pay={mode:'ticket',pid:to.id};moved++}
+        else{l.pay={mode:'per',amount:priceFor(l.sid,l.dur,group(l).length),paid:false};back++}});
+      run(()=>{save();closeSheet();render()},L('回数券を消しました','Pack deleted'),moved||back?L(`レッスン ${moved}件をほかの回数券へ・${back}件を未払いにもどしました`,`${moved} moved to another pack · ${back} back to unpaid`):'');break}
     case 'receive':receiveForm('stu',sid);break;
     case 'receivePkg':receiveForm('pkg',id);break;
     case 'recvPick':{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);F.recv.ids=on?[...F.recv.ids,id]:F.recv.ids.filter(x=>x!==id);
