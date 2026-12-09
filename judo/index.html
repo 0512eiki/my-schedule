@@ -61,7 +61,7 @@ button{cursor:pointer}
 .top .brand{font-size:19px}
 .top .sp{flex:1}
 .who{font-size:12px;color:var(--faint)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,1fr);
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);
   padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:rgba(255,255,255,.82);border-top:1px solid var(--line);
   -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .tabbar button{border:0;background:none;display:grid;justify-items:center;gap:2px;padding:6px 0;border-radius:12px;color:var(--dim);font-size:11.5px;font-weight:700}
@@ -179,6 +179,99 @@ details.names .nl span.p{border-color:rgba(207,52,52,.4);color:var(--bad)}
 .count{font-size:13px;color:var(--dim);margin-top:4px}
 .soon{padding:22px 18px;text-align:center;line-height:1.8}
 .soon b{font-size:17px}
+
+/* 🗺 年間の地図（時期の色：鍛える＝青・仕上げ＝橙・休む＝緑・大会＝赤＋🏆。色だけにせず字も出す） */
+:root{--ph-build:#3b6fd8;--ph-peak:#d9771a;--ph-rest:#14a37f;--ph-match:#c22f5a}
+.season{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:10px 14px;text-align:left;border:1px solid var(--glass-bd);font-size:14px;line-height:1.5}
+.season .big{font-size:15px;font-weight:800}
+.season .go{margin-left:auto;color:var(--acc);font-size:12.5px;font-weight:700;white-space:nowrap}
+.phc{display:inline-block;border-radius:7px;padding:1px 8px;color:#fff;font-weight:800;font-size:12.5px}
+.phc.build{background:var(--ph-build)}.phc.peak{background:var(--ph-peak)}.phc.rest{background:var(--ph-rest)}.phc.match{background:var(--ph-match)}
+.calseg{display:flex;justify-content:center;margin:0 0 12px}
+.yhead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.yhead h1{flex:1;margin:0;text-align:center;font-size:20px}
+.brush{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
+.brush > span{font-size:12.5px;color:var(--dim);font-weight:700}
+.brush button{border:1px solid var(--line2);background:rgba(255,255,255,.75);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.brush button i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.brush button[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 2px rgba(53,82,212,.25);background:#fff}
+.yhelp{font-size:12.5px;color:var(--dim);margin:0 2px 10px}
+.ymap{display:grid;gap:6px}
+.ymap.painting{touch-action:none;-webkit-user-select:none;user-select:none}
+.mrow{display:grid;grid-template-columns:38px 1fr;gap:6px;align-items:stretch}
+.mrow .ml{font-size:13px;font-weight:800;color:var(--dim);display:grid;place-items:center}
+.wks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.wk{border:0;border-radius:10px;min-height:46px;padding:4px 6px;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;position:relative}
+.wk.build{background:var(--ph-build)}.wk.peak{background:var(--ph-peak)}.wk.rest{background:var(--ph-rest)}.wk.match{background:var(--ph-match)}
+.wk .wd{font-size:11px;opacity:.9;font-variant-numeric:tabular-nums}
+.wk .wl{font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk.ov::after{content:"✎";position:absolute;right:5px;top:3px;font-size:11px;opacity:.9}
+.wk.now{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--text)}
+.wk.past{opacity:.55}
+.ycount{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px 0;font-size:12.5px;color:var(--dim)}
+.savenote{font-size:12px;color:var(--warn);margin:8px 2px 0}
+@media (min-width:900px){.wk{min-height:52px}.mrow{grid-template-columns:48px 1fr}}
+
+/* 📈 きつさ */
+.lstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+@media (max-width:899px){.lstats{grid-template-columns:repeat(2,1fr)}}
+.lstats .stat small{display:block;font-size:11px;color:var(--faint);margin-top:2px}
+.stat.flag b{color:var(--bad)}
+.chart svg{width:100%;height:auto;display:block}
+.chart .cap{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.6}
+.ratio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:10px}
+.ratio input{width:72px;height:36px;border-radius:10px;border:1px solid var(--line2);padding:0 8px;background:#fff}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) 120px 74px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.arow:first-child{border-top:0}
+.arow .nm{font-weight:700;min-width:0}
+.arow .nm small{display:block;font-weight:600;color:var(--dim);font-size:12px}
+.arow .rt{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
+.arow.flag .rt{color:var(--bad)}
+.arow svg{width:120px;height:30px;display:block}
+.painrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+.painrow:first-child{border-top:0}
+.painrow .d{color:var(--dim);font-variant-numeric:tabular-nums;font-weight:700}
+.chip.w{background:rgba(184,110,0,.12);color:var(--warn)}
+.flagtxt{color:var(--bad);font-weight:800}
+
+/* 🧩 部品箱 */
+.pgrid{display:grid;gap:12px}
+@media (min-width:900px){.pgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.pgrid .tray{position:sticky;top:12px}}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.part{border:1px solid var(--line);background:rgba(255,255,255,.78);border-radius:14px;padding:10px 10px 8px;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0;position:relative}
+.part b{font-size:14.5px;line-height:1.3;padding-right:24px;word-break:break-all}
+.part .pm{font-size:12px;color:var(--dim);line-height:1.45}
+.part.stale{border-color:rgba(184,110,0,.55);background:rgba(255,246,230,.9)}
+.part .st{font-size:11px;font-weight:800;color:var(--warn)}
+.part .ed{position:absolute;right:4px;top:4px;border:0;background:none;font-size:14px;width:30px;height:30px;color:var(--faint)}
+.part.edit{gap:6px}
+.part.edit input{width:100%;height:36px;border-radius:9px;border:1px solid var(--line2);padding:0 8px;background:#fff}
+.part.edit .row{display:flex;gap:6px}
+.part.edit .row button{flex:1;border-radius:9px;border:1px solid var(--line2);background:#fff;padding:6px 0;font-weight:700;font-size:13px}
+.part.edit .row button.del{color:var(--bad)}
+.ptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.addp{display:flex;gap:6px;margin-top:12px}
+.addp input{flex:1;min-width:0;height:40px;border-radius:12px;border:1px solid var(--line2);padding:0 10px;background:rgba(255,255,255,.9)}
+.addp input.m{flex:0 0 64px}
+.cands{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cands button{border:1px dashed var(--line2);background:rgba(255,255,255,.7);border-radius:999px;padding:5px 10px;font-size:12.5px;font-weight:700}
+.cands button em{font-style:normal;color:var(--faint);font-weight:600;margin-left:3px}
+.tray .tf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.tray .tf input{height:40px;border-radius:10px;border:1px solid var(--line2);padding:0 8px;background:#fff;min-width:0;width:100%}
+.tray .tf .full{grid-column:1/3}
+.tl{list-style:none;margin:0;padding:0;counter-reset:i}
+.tl li{counter-increment:i;display:grid;grid-template-columns:24px minmax(0,1fr) 56px 30px 30px 30px;gap:4px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.tl li:first-child{border-top:0}
+.tl li::before{content:counter(i);width:22px;height:22px;border-radius:7px;background:rgba(31,138,76,.12);color:var(--good);font-size:12px;font-weight:800;display:grid;place-items:center}
+.tl li input{width:100%;height:32px;border-radius:8px;border:1px solid var(--line2);padding:0 4px;text-align:right;background:#fff}
+.tl li button{border:0;background:rgba(30,40,80,.06);border-radius:8px;height:30px;font-size:13px}
+.tsum{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin:8px 0;font-weight:700}
+.tbtns{display:grid;gap:6px}
+.tbtns .btn{width:100%}
+.tbtns .sub{border:1px solid var(--line2);background:#fff;border-radius:12px;padding:9px 12px;font-weight:700;color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:60;background:rgba(21,24,39,.92);color:#fff;border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:700;pointer-events:none;max-width:90vw}
+@media (min-width:900px){.toast{bottom:24px;left:calc(50% + 46px)}}
+.ok{color:var(--good);font-size:13px;font-weight:700;margin-top:8px}
 </style>
 </head>
 <body>
@@ -189,10 +282,10 @@ details.names .nl span.p{border-color:rgba(207,52,52,.4);color:var(--bad)}
   <section class="pane" id="p-today"></section>
   <!-- カレンダー（月のまとめ） -->
   <section class="pane" id="p-cal" hidden></section>
-  <!-- 選手（2回目に作る） -->
-  <section class="pane" id="p-players" hidden>
-    <div class="card soon"><b>🥋 選手</b><br>次の回で、柔道ノートのコーチ画面をここに入れます。<br><span class="empty">いまは「きょう」の柔道ノートの様子で、出席・きつさ・要返信が見られます。</span></div>
-  </section>
+  <!-- 🧩 メニューの部品箱 -->
+  <section class="pane" id="p-parts" hidden></section>
+  <!-- 📈 練習のきつさ（柔道ノートの記録から。読むだけ）。選手ごとの柔道ノートの画面は2回目にここへ足す -->
+  <section class="pane" id="p-players" hidden></section>
   <!-- さがす -->
   <section class="pane" id="p-search" hidden></section>
 </div>
@@ -204,7 +297,8 @@ details.names .nl span.p{border-color:rgba(207,52,52,.4);color:var(--bad)}
   <button data-tab="today" aria-current="true"><b>☀️</b>きょう</button>
   <button data-tab="cal"><b>🗓</b>カレンダー</button>
   <button data-tab="journal"><b>📓</b>日誌</button>
-  <button data-tab="players"><b>🥋</b>選手</button>
+  <button data-tab="parts"><b>🧩</b>部品箱</button>
+  <button data-tab="players"><b>📈</b>きつさ</button>
   <button data-tab="search"><b>🔍</b>さがす</button>
 </nav>
 
@@ -225,7 +319,7 @@ const jpDate = (d) => { const [, m, dd] = d.split('-').map(Number); return `${m}
 const JRget = async (path) => { const r = await JR.fetch(path); if (!r.ok) throw new Error('journal ' + r.status); return r.json(); };
 const sb = () => JR._sb;
 
-const UI = { tab: 'today', day: today(), month: today().slice(0, 7), q: '' };
+const UI = { tab: 'today', day: today(), month: today().slice(0, 7), q: '', calMode: 'month', year: +today().slice(0, 4), brush: '', psort: 'use' };
 
 /* ---------- My schedule（ms_items：コーチ本人の行だけ・読むだけ） ----------
    時刻は My schedule と同じ考え方：入れたときの時間帯（tz）で保存 → いま居る場所の時刻で出す */
@@ -333,6 +427,7 @@ async function renderDay() {
       <button class="nav" data-act="prev" aria-label="前の日">◀</button>
       <h1>${jpDate(d)}<small>${isToday ? 'きょう' : `<button class="pill" data-act="goToday">きょうにもどる</button>`}</small></h1>
       <button class="nav" data-act="next" aria-label="次の日">▶</button></div>
+    <button class="card season" id="season" data-act="openYear" hidden></button>
     <div class="grid day"><div class="col">
       <section class="card sec" id="s-ms"><h2><i class="tag" style="background:var(--c-ms)"></i>予定（My schedule）<button class="lnk act" data-act="openMs">My schedule で開く ›</button></h2><div class="empty">読みこみ中…</div></section>
       <section class="card sec" id="s-note"><h2><i class="tag" style="background:var(--c-note)"></i>柔道ノートの様子</h2><div class="empty">読みこみ中…</div></section>
@@ -342,6 +437,12 @@ async function renderDay() {
     </div></div>`;
   const put = (id, html) => { const s = my === dayReq && $(id); if (s) s.innerHTML = s.querySelector('h2').outerHTML + html; };
   const fail = (id) => put(id, '<div class="err">読みこめませんでした（電波を確認してください）</div>');
+
+  // 「次の大会まで ◯週・今は ◯◯ の時期」（年間の地図と同じ決まり）
+  Promise.all([loadMS(), loadSet()]).then(() => {
+    const s = my === dayReq && $('#season'); if (!s) return;
+    s.innerHTML = seasonHtml(d); s.hidden = false;
+  }).catch(() => {});
 
   loadMS().then(() => {
     const rows = msOfDay(d);
@@ -386,13 +487,15 @@ async function renderDay() {
 
 /* ---------- 🗓 カレンダー（月のまとめ） ---------- */
 let calReq = 0;
+const calSeg = () => `<div class="calseg"><div class="seg"><button data-act="calMode" data-m="month" aria-pressed="${UI.calMode !== 'year'}">🗓 月</button><button data-act="calMode" data-m="year" aria-pressed="${UI.calMode === 'year'}">🗺 年間の地図</button></div></div>`;
 async function renderCal() {
+  if (UI.calMode === 'year') return renderYear();
   const mo = UI.month, my = ++calReq, el = $('#p-cal');
   const [y, m] = mo.split('-').map(Number), first = new Date(y, m - 1, 1), start = ymd(new Date(y, m - 1, 1 - first.getDay()));
   const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i)), from = cells[0], to = cells[41];
   const draw = (D = {}) => {
     if (my !== calReq) return;
-    el.innerHTML = `<div class="calhead"><button class="nav" data-act="mprev" aria-label="前の月">◀</button><h1>${y}年${m}月</h1><button class="nav" data-act="mnext" aria-label="次の月">▶</button></div>
+    el.innerHTML = `${calSeg()}<div class="calhead"><button class="nav" data-act="mprev" aria-label="前の月">◀</button><h1>${y}年${m}月</h1><button class="nav" data-act="mnext" aria-label="次の月">▶</button></div>
       <div class="cal">${WD.map((w) => `<div class="wd">${w}</div>`).join('')}${cells.map((d) => {
         const ms = D.ms?.[d] || [], jr = D.jr?.[d], nt = D.nt?.[d];
         const lines = [...ms.slice(0, 2).map((t) => `<span class="ln ms">${esc(t)}</span>`), ...(jr?.menus || []).slice(0, 1).map((x) => `<span class="ln mn">${esc(x.title || 'メニュー')}${x.n ? ' ' + x.n : ''}</span>`)];
@@ -458,6 +561,280 @@ async function runSearch(q) {
     </button>`).join('') || '<div class="empty">見つかりませんでした</div>'}</div>`;
 }
 
+/* ---------- 入口の設定（年間の地図で手で直した時期・きつさの目安・部品箱） ----------
+   置き場：ms_items の kind='judo', id='set'（コーチ本人だけの鍵のまま）。supabase/judo-iriguchi.sql を流すまでは
+   その種類が入らないので、この端末（localStorage）に保存して動く。流したあとに開くと、端末の分をクラウドへ移す */
+const SET_KEY = 'judo-iriguchi:set';
+const JS = { loaded: false, local: false, d: { phases: {}, ratio: 1.5, parts: null } };
+async function loadSet() {
+  if (JS.loaded) return JS.d;
+  let local = null; try { local = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); } catch {}
+  let cloud = null;
+  try { const { data, error } = await sb().from('ms_items').select('data').eq('kind', 'judo').eq('id', 'set'); if (error) throw error; cloud = (data || [])[0]?.data || null; } catch {}
+  JS.d = { ...JS.d, ...(cloud || local || {}) };
+  if (!JS.d.phases || typeof JS.d.phases !== 'object') JS.d.phases = {};
+  JS.loaded = true;
+  if (!cloud && local) saveSet(true); else JS.local = false;   // 端末だけの分があれば、クラウドに移せるか試す
+  return JS.d;
+}
+let saveT = null;
+function saveSet(now) {
+  try { localStorage.setItem(SET_KEY, JSON.stringify(JS.d)); } catch {}
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    try { const { error } = await sb().from('ms_items').upsert({ owner: JR.me()?.uid, kind: 'judo', id: 'set', data: JS.d }, { onConflict: 'owner,kind,id' }); if (error) throw error; JS.local = false; }
+    catch { JS.local = true; }
+    document.querySelectorAll('.savenote').forEach((n) => { n.hidden = !JS.local; });
+  }, now ? 0 : 600);
+}
+const saveNote = () => `<p class="savenote" ${JS.local ? '' : 'hidden'}>💾 いまは「この端末だけ」に保存しています（クラウドの準備ができると、どの端末でも同じになります）</p>`;
+let toastT = null;
+function toast(msg) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.append(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 1800); }
+
+/* ---------- 🗺 年間の地図（My schedule の「試合・大会」から逆算） ----------
+   自動の決まり：大会の週＝大会／その前の3週＝仕上げ／大会の次の週＝休む（次の大会が2週以内なら仕上げのまま）／ほか＝鍛える
+   本人が指で直した週（JS.d.phases）は、そちらが勝つ（✎ の印） */
+const PH = { build: '鍛える', peak: '仕上げ', rest: '休む', match: '大会' };
+const daysBetween = (a, b) => { const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number); return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 864e5); };
+const monOf = (d) => addDays(d, -((dowOf(d) + 6) % 7));
+const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+function matches() {
+  return MS.events.filter((e) => e.type === 'match' && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''))
+    .map((e) => ({ date: e.date, edate: e.allDay && e.edate && e.edate > e.date ? e.edate : e.date, title: e.title || '大会' }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+function autoPhase(mon, M) {
+  const sun = addDays(mon, 6);
+  if (M.some((m) => m.date <= sun && m.edate >= mon)) return 'match';
+  const nx = M.find((m) => m.date > sun), wk = nx ? daysBetween(mon, monOf(nx.date)) / 7 : 99;
+  const pv = [...M].reverse().find((m) => m.edate < mon);
+  if (pv && daysBetween(monOf(pv.edate), mon) === 7 && wk > 2) return 'rest';
+  if (wk >= 1 && wk <= 3) return 'peak';
+  return 'build';
+}
+const matchOfWeek = (mon, M) => M.filter((m) => m.date <= addDays(mon, 6) && m.edate >= mon);
+const phaseOf = (mon, M = matches()) => JS.d.phases[mon] || autoPhase(mon, M);
+function seasonHtml(d) {
+  const M = matches(), ph = phaseOf(monOf(d), M), nx = M.find((m) => m.edate >= d);
+  let lead;
+  if (!nx) lead = '<span class="big">次の大会はまだ入っていません</span>';
+  else if (nx.date <= d) lead = `<span class="big">🏆 きょうは ${esc(nx.title)}</span>`;
+  else { const n = daysBetween(d, nx.date), w = Math.floor(n / 7), r = n % 7;
+    lead = `<span class="big">次の大会まで ${n < 7 ? `あと${n}日` : `${w}週${r ? `と${r}日` : ''}`}</span>（${esc(nx.title)} ${md(nx.date)}）`; }
+  return `<span>🗺</span><span>${lead}<br>今は <span class="phc ${ph}">${PH[ph]}</span> の時期</span><span class="go">年間の地図 ›</span>`;
+}
+let paintFrom = null;
+async function renderYear() {
+  const el = $('#p-cal'), my = ++calReq;
+  el.innerHTML = calSeg() + '<div class="empty">読みこみ中…</div>';
+  try { await Promise.all([loadMS(), loadSet()]); } catch { if (my === calReq) el.innerHTML = calSeg() + '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
+  if (my !== calReq) return;
+  const y = UI.year, M = matches(), now = monOf(today());
+  let w = monOf(`${y}-01-01`); if (w < `${y}-01-01`) w = addDays(w, 7);
+  const byM = Array.from({ length: 12 }, () => []), cnt = { build: 0, peak: 0, rest: 0, match: 0 };
+  for (; w.slice(0, 4) === String(y); w = addDays(w, 7)) {
+    const ph = phaseOf(w, M), mm = matchOfWeek(w, M); cnt[ph]++;
+    byM[+w.slice(5, 7) - 1].push(`<button class="wk ${ph} ${JS.d.phases[w] ? 'ov' : ''} ${w === now ? 'now' : ''} ${w < now ? 'past' : ''}" data-w="${w}" title="${md(w)}〜${md(addDays(w, 6))}">
+      <span class="wd">${md(w)}〜</span><span class="wl">${mm.length ? '🏆 ' + esc(mm.map((m) => m.title).join('・')) : PH[ph]}</span></button>`);
+  }
+  const B = [['', '👀 見るだけ', ''], ['build', '鍛える', 'var(--ph-build)'], ['peak', '仕上げ', 'var(--ph-peak)'], ['rest', '休む', 'var(--ph-rest)'], ['auto', '↺ 自動にもどす', '']];
+  el.innerHTML = `${calSeg()}
+    <button class="card season" data-act="openDay" data-d="${today()}">${seasonHtml(today()).replace('年間の地図 ›', 'きょうのページ ›')}</button>
+    <div class="yhead"><button class="nav" data-act="yprev" aria-label="前の年">◀</button><h1>${y}年</h1><button class="nav" data-act="ynext" aria-label="次の年">▶</button></div>
+    <div class="brush"><span>直す：</span>${B.map(([k, t, c]) => `<button data-act="brush" data-b="${k}" aria-pressed="${UI.brush === k}">${c ? `<i style="background:${c}"></i>` : ''}${t}</button>`).join('')}</div>
+    <p class="yhelp">${UI.brush ? `「${B.find((b) => b[0] === UI.brush)[1]}」を選んでいます。週を押す・指でなぞると、まとめて変わります。` : '色を選んでから週を押すと、時期を直せます（指でなぞると続けて）。見るだけのときに週を押すと、その週の1日のページが開きます。'}</p>
+    <div class="ymap ${UI.brush ? 'painting' : ''}" id="ymap">${byM.map((ws, i) => ws.length ? `<div class="mrow"><div class="ml">${i + 1}月</div><div class="wks">${ws.join('')}</div></div>` : '').join('')}</div>
+    <div class="ycount"><span class="phc build">鍛える ${cnt.build}週</span><span class="phc peak">仕上げ ${cnt.peak}週</span><span class="phc rest">休む ${cnt.rest}週</span><span class="phc match">大会 ${cnt.match}週</span></div>
+    <p class="empty" style="margin:8px 2px">大会は My schedule の「試合・大会」の予定から自動で入ります。✎ は手で直した週。${M.length ? '' : '（まだ大会の予定がありません）'}</p>${saveNote()}`;
+}
+// なぞって塗る（指・マウス・ペン）。週の上を通ったら、その週を選んだ色にする
+function paintAt(x, y) {
+  const w = document.elementFromPoint(x, y)?.closest?.('.wk'); if (!w || paintFrom?.has(w.dataset.w)) return;
+  paintFrom.add(w.dataset.w);
+  const mon = w.dataset.w;
+  if (UI.brush === 'auto') delete JS.d.phases[mon]; else JS.d.phases[mon] = UI.brush;
+  const ph = phaseOf(mon);
+  w.classList.remove('build', 'peak', 'rest', 'match'); w.classList.add(ph); w.classList.toggle('ov', !!JS.d.phases[mon]);
+  if (!w.querySelector('.wl').textContent.startsWith('🏆')) w.querySelector('.wl').textContent = PH[ph];
+}
+$('#p-cal').addEventListener('pointerdown', (e) => {
+  if (UI.calMode !== 'year' || !UI.brush || !e.target.closest('#ymap .wk')) return;
+  e.preventDefault(); paintFrom = new Set(); paintAt(e.clientX, e.clientY);
+});
+document.addEventListener('pointermove', (e) => { if (paintFrom) { e.preventDefault(); paintAt(e.clientX, e.clientY); } }, { passive: false });
+const paintEnd = () => { if (!paintFrom) return; const n = paintFrom.size; paintFrom = null; saveSet(); if (n) renderYear(); };
+document.addEventListener('pointerup', paintEnd); document.addEventListener('pointercancel', paintEnd);
+
+/* ---------- 📈 練習のきつさ（柔道ノートの記録：きつさ×練習した分。🔒 読むだけ・柔道ノートには何も書かない） ----------
+   1週間＝きょうまでの7日ずつ（いちばん右が「ここ1週間」）。印：その週が、その前の4週の平均の ◯倍（目安 1.5・直せる）以上
+   比べる前の4週のうち3週以上に記録がある人だけ印を出す（記録を始めたばかりの人に印が出つづけないように） */
+const PAINP = { head: '頭', neck: '首', shoulder: '肩', elbow: '肘', hand: '手首・指', back: '腰', knee: '膝', ankle: '足首', other: 'その他・体調' };
+const HEADS = { hit: '頭を打った', headache: '頭痛', nausea: '吐き気', dizzy: 'めまい', foggy: 'ぼんやり' };
+const LV = ['', '軽い', '中くらい', '強い'];
+const NW = 12, NB = NW + 4;
+let ldReq = 0;
+function ratioAt(arr, has, k) {
+  const prev = [1, 2, 3, 4].map((i) => k + i).filter((i) => i < arr.length);
+  if (prev.filter((i) => has[i]).length < 3) return null;
+  const avg = prev.reduce((s, i) => s + arr[i], 0) / 4;
+  return avg > 0 ? arr[k] / avg : null;
+}
+function barSvg(arr, R, { w = 600, h = 190, mini = false } = {}) {
+  // arr：古い→新しい（NW 本）。ratios：同じ並び
+  const vals = arr.map((a) => a.v), max = Math.max(1, ...vals) * 1.12, pl = mini ? 0 : 44, pb = mini ? 0 : 22, pt = mini ? 2 : 10;
+  const bw = (w - pl) / vals.length, y = (v) => pt + (h - pt - pb) * (1 - v / max);
+  const step = max > 4000 ? 2000 : max > 2000 ? 1000 : max > 800 ? 400 : 200;
+  let g = '';
+  if (!mini) for (let t = 0; t <= max; t += step) g += `<line x1="${pl}" x2="${w}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(30,40,80,.10)"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#8a8fa0">${t}</text>`;
+  const bars = arr.map((a, i) => {
+    const x = pl + i * bw + (mini ? 1 : 3), bwi = bw - (mini ? 2 : 6), top = y(a.v), hh = Math.max(0, h - pb - top), r = Math.min(4, bwi / 2, hh);
+    const flag = a.r != null && a.r >= R, c = flag ? 'var(--bad)' : i === arr.length - 1 ? 'var(--acc)' : 'rgba(53,82,212,.45)';
+    const path = hh > 0 ? `M${x},${h - pb} V${top + r} Q${x},${top} ${x + r},${top} H${x + bwi - r} Q${x + bwi},${top} ${x + bwi},${top + r} V${h - pb} Z` : '';
+    const lab = mini ? '' : `${i % 2 === arr.length % 2 || i === arr.length - 1 ? `<text x="${x + bwi / 2}" y="${h - 6}" text-anchor="middle" font-size="10.5" fill="#5b6072">${md(a.end)}</text>` : ''}${flag ? `<text x="${x + bwi / 2}" y="${top - 4}" text-anchor="middle" font-size="12" fill="var(--bad)" font-weight="800">⚠</text>` : ''}`;
+    return `<g><title>${md(addDays(a.end, -6))}〜${md(a.end)}：${Math.round(a.v)}${a.r != null ? `（前の4週の ×${a.r.toFixed(2)}）` : ''}</title>${path ? `<path d="${path}" fill="${c}"/>` : ''}<rect x="${pl + i * bw}" y="0" width="${bw}" height="${h}" fill="transparent"/>${lab}</g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="1週間ごとのきつさの合計">${g}${bars}</svg>`;
+}
+async function renderLoad() {
+  const el = $('#p-players'), my = ++ldReq;
+  el.innerHTML = '<div class="empty">読みこみ中…</div>';
+  const end = today(), from = addDays(end, -7 * NB + 1);
+  let names, rows;
+  try { [names, rows] = await Promise.all([athleteNames(), kn('entries', 'athlete_id,day,att,rpe,minutes,pain,head', (b) => b.gte('day', from).lte('day', end)), loadSet()]); }
+  catch { if (my === ldReq) el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
+  if (my !== ldReq) return;
+  const R = +JS.d.ratio || 1.5;
+  const A = new Map();   // 選手ごと：週ごとの合計（0＝ここ1週間）
+  for (const e of rows) {
+    if (!names.has(e.athlete_id)) continue;
+    const k = Math.floor(daysBetween(e.day, end) / 7); if (k < 0 || k >= NB) continue;
+    const a = A.get(e.athlete_id) || A.set(e.athlete_id, { id: e.athlete_id, sum: Array(NB).fill(0), has: Array(NB).fill(false), pain: [] }).get(e.athlete_id);
+    a.sum[k] += (+e.minutes || 0) * (+e.rpe || 0); a.has[k] = true;
+    if (k <= 1 && ((e.pain || []).length || (e.head || []).length)) a.pain.push(e);
+  }
+  const athletes = [...A.values()].map((a) => ({ ...a, name: names.get(a.id), r: ratioAt(a.sum, a.has, 0) }));
+  // チーム：その週に記録があった人の、1人あたりの合計
+  const team = { sum: Array(NB).fill(0), has: Array(NB).fill(false) };
+  for (let k = 0; k < NB; k++) { const xs = athletes.filter((a) => a.has[k]); team.has[k] = xs.length > 0; team.sum[k] = xs.length ? xs.reduce((s, a) => s + a.sum[k], 0) / xs.length : 0; }
+  const series = (o) => Array.from({ length: NW }, (_, i) => { const k = NW - 1 - i; return { v: o.sum[k], r: ratioAt(o.sum, o.has, k), end: addDays(end, -7 * k) }; });
+  const tr = ratioAt(team.sum, team.has, 0), prev4 = [1, 2, 3, 4].reduce((s, i) => s + team.sum[i], 0) / 4;
+  const flagged = athletes.filter((a) => a.r != null && a.r >= R).sort((a, b) => b.r - a.r);
+  const pains = athletes.flatMap((a) => a.pain.map((e) => ({ name: a.name, e }))).sort((x, y) => y.e.day.localeCompare(x.e.day));
+  const strong = pains.filter((p) => (p.e.pain || []).some((q) => q.level >= 3) || (p.e.head || []).length).length;
+  const painChips = (e) => [...(e.pain || []).map((q) => `<span class="chip ${q.level >= 2 ? 'x' : 'w'}">${esc(q.part === 'other' && q.detail ? q.detail : PAINP[q.part] || q.part)}・${LV[q.level] || ''}</span>`), ...(e.head || []).map((k) => `<span class="chip x">⚠ ${HEADS[k] || k}</span>`)].join('');
+  const sorted = [...athletes].sort((a, b) => (b.r ?? -1) - (a.r ?? -1) || a.name.localeCompare(b.name, 'ja'));
+  el.innerHTML = `<div class="grid day"><div class="col">
+    <section class="card sec"><h2><i class="tag" style="background:var(--acc)"></i>📈 練習のきつさ（チーム・1人あたり）</h2>
+      <div class="lstats">
+        <div class="stat"><b>${Math.round(team.sum[0])}</b><span>ここ1週間</span><small>${md(addDays(end, -6))}〜${md(end)}</small></div>
+        <div class="stat"><b>${Math.round(prev4)}</b><span>前の4週の平均</span></div>
+        <div class="stat ${tr != null && tr >= R ? 'flag' : ''}"><b>${tr == null ? '—' : '×' + tr.toFixed(2)}</b><span>くらべると${tr != null && tr >= R ? ' ⚠' : ''}</span></div>
+        <div class="stat ${flagged.length ? 'flag' : ''}"><b>${flagged.length}</b><span>⚠ の選手</span><small>×${R} 以上</small></div></div>
+      <div class="chart">${barSvg(series(team), R)}<div class="cap">1本＝7日間の「きつさ（0〜10）× 練習した分」の合計。いちばん右がここ1週間。⚠（赤）は、その前の4週の平均の ×${R} 以上に上がった週。棒を押す・マウスを乗せると数字が出ます。</div></div>
+      <div class="ratio"><label>⚠ を出す目安 <input id="ratioIn" type="number" step="0.1" min="1.1" max="3" value="${R}" inputmode="decimal"> 倍</label><button class="lnk" data-act="ratioSave">決める</button><span class="empty">（はじめは 1.5）</span></div>${saveNote()}
+    </section>
+    <section class="card sec"><h2><i class="tag" style="background:var(--bad)"></i>🩹 痛み・頭のけが（この14日）</h2>
+      <div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat ${pains.length ? 'bad' : ''}"><b>${pains.length}</b><span>痛みの記録</span></div><div class="stat ${strong ? 'bad' : ''}"><b>${strong}</b><span>強い・頭のけが</span></div></div>
+      ${pains.length ? `<details class="names"><summary>🔒 だれか見る（コーチだけ）</summary><div style="margin-top:8px">${pains.map((p) => `<div class="painrow"><span class="d">${md(p.e.day)}</span><span><b>${esc(p.name)}</b> <span class="chips" style="display:inline-flex">${painChips(p.e)}</span></span></div>`).join('')}</div></details>` : '<div class="empty" style="margin-top:8px">痛みの記録はありません</div>'}
+    </section></div><div class="col">
+    <section class="card sec"><h2><i class="tag" style="background:var(--c-note)"></i>選手ごと（ここ1週間 ÷ 前の4週の平均）</h2>
+      <div class="subline" style="margin-top:0">⚠ ${flagged.length ? `<span class="flagtxt">${flagged.length}人</span>が ×${R} 以上` : `×${R} 以上の選手はいません`}・記録がある選手 ${athletes.length}人</div>
+      ${athletes.length ? `<details class="names"><summary>🔒 名前を見る（コーチだけ）</summary><div style="margin-top:6px">${sorted.map((a) => `<div class="arow ${a.r != null && a.r >= R ? 'flag' : ''}"><div class="nm">${a.r != null && a.r >= R ? '⚠ ' : ''}${esc(a.name)}<small>ここ1週間 ${Math.round(a.sum[0])}${a.pain.length ? ' ・🩹' + a.pain.length : ''}</small>${a.pain.length ? `<div class="chips">${a.pain.map((e) => painChips(e)).join('')}</div>` : ''}</div>${barSvg(series(a), R, { w: 120, h: 30, mini: true })}<div class="rt">${a.r == null ? '<span class="empty">記録が少ない</span>' : '×' + a.r.toFixed(2)}</div></div>`).join('')}</div></details>` : '<div class="empty" style="margin-top:8px">まだ記録がありません</div>'}
+      <p class="empty" style="margin:10px 0 0">柔道ノートの記録を読むだけです。柔道ノートには何も書きません。選手・保護者には出ません。</p>
+    </section></div></div>`;
+}
+
+/* ---------- 🧩 メニューの部品箱（日誌のメニューから。部品を並べて、その日のメニューを日誌に入れる） ---------- */
+const TRAY_KEY = 'judo-iriguchi:tray';
+const nkey = (s) => String(s || '').normalize('NFKC').replace(/[\s・、，,。．.（）()「」\-ー～〜:：]/g, '').toLowerCase();
+let PM = { menus: null, at: 0 }, pEdit = null;
+const tray = (() => { try { return JSON.parse(localStorage.getItem(TRAY_KEY) || 'null') || null; } catch { return null; } })() || { date: '', title: '', start: '', items: [] };
+const saveTray = () => { try { localStorage.setItem(TRAY_KEY, JSON.stringify(tray)); } catch {} };
+const rid = (d) => d + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+async function loadMenus(force) { if (!PM.menus || force || Date.now() - PM.at > 60000) { PM.menus = await JRget('api/menus'); PM.at = Date.now(); } return PM.menus; }
+// 日誌の項目の名前 → 何日に出たか（同じ日に2回でも1回と数える）
+function itemIndex(menus) {
+  const by = new Map();
+  for (const m of menus) for (const it of m.items || []) {
+    const name = String(it.name || '').trim(), k = nkey(name); if (!k) continue;
+    const o = by.get(k) || by.set(k, { k, names: new Map(), dates: new Set(), mins: new Map() }).get(k);
+    o.names.set(name, (o.names.get(name) || 0) + 1); o.dates.add(m.date); if (it.minutes) o.mins.set(it.minutes, (o.mins.get(it.minutes) || 0) + 1);
+  }
+  const top = (mp) => [...mp].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return [...by.values()].map((o) => ({ k: o.k, name: top(o.names), minutes: top(o.mins) || 0, dates: [...o.dates].sort() }));
+}
+// 部品がやった日：項目の名前が部品の名前と同じ、または部品の名前をふくむ（「打ち込み」→「背負いの打ち込み」も数える）
+function partDates(p, idx) {
+  const pk = nkey(p.name); if (!pk) return [];
+  return [...new Set(idx.filter((o) => o.k === pk || o.k.includes(pk)).flatMap((o) => o.dates))].filter((d) => d <= today()).sort();
+}
+const STALE = 21;
+async function renderParts() {
+  const el = $('#p-parts');
+  if (!el.innerHTML) el.innerHTML = '<div class="empty">読みこみ中…</div>';
+  let menus; try { [menus] = await Promise.all([loadMenus(), loadSet()]); } catch { el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
+  const idx = itemIndex(menus), t0 = today(), m30 = addDays(t0, -29);
+  const freq = idx.map((o) => ({ ...o, n: o.dates.length })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ja'));
+  let firstTime = false;
+  if (!Array.isArray(JS.d.parts)) { JS.d.parts = freq.slice(0, 10).map((o) => ({ name: o.name, minutes: o.minutes })); firstTime = true; }
+  const P = JS.d.parts.map((p, i) => { const ds = partDates(p, idx), last = ds[ds.length - 1] || null;
+    return { ...p, i, last, ago: last ? daysBetween(last, t0) : null, n30: ds.filter((d) => d >= m30).length, total: ds.length }; });
+  const stale = (p) => p.ago == null || p.ago >= STALE;
+  const list = UI.psort === 'old' ? [...P].sort((a, b) => (b.ago ?? 1e9) - (a.ago ?? 1e9)) : [...P].sort((a, b) => b.n30 - a.n30 || b.total - a.total);
+  const have = new Set(P.map((p) => nkey(p.name)));
+  const cands = freq.filter((o) => !have.has(o.k)).slice(0, 24);
+  if (!tray.date) tray.date = UI.day >= today() ? UI.day : today();   // 見ている日（過ぎた日なら、きょう）
+  const tot = tray.items.reduce((s, x) => s + (+x.minutes || 0), 0);
+  const dayMenus = menus.filter((m) => m.date === tray.date);
+  el.innerHTML = `<div class="pgrid"><div>
+    <section class="card sec"><h2><i class="tag" style="background:var(--c-menu)"></i>🧩 メニューの部品箱 <span class="empty" style="font-weight:600">押すと「メニューを組む」に並びます</span></h2>
+      <div class="ptools"><div class="seg"><button data-act="psort" data-s="use" aria-pressed="${UI.psort !== 'old'}">よく使う順</button><button data-act="psort" data-s="old" aria-pressed="${UI.psort === 'old'}">やっていない順</button></div>
+        <span class="empty">🟧 ＝ ${STALE}日以上やっていない（${P.filter(stale).length}こ）</span></div>
+      ${firstTime ? `<p class="subline" style="margin:0 0 8px">日誌のメニューによく出る ${P.length} こを、はじめの部品にしました。いらないものは ✎ で消せます。</p>` : ''}
+      <div class="parts">${list.map((p) => pEdit === p.i ? `<div class="part edit"><input id="pe-name" value="${esc(p.name)}" maxlength="60" aria-label="名前"><input id="pe-min" type="number" min="0" max="300" value="${p.minutes || ''}" placeholder="分" inputmode="numeric" aria-label="分"><div class="row"><button data-act="pSave" data-i="${p.i}">保存</button><button class="del" data-act="pDel" data-i="${p.i}">消す</button><button data-act="pCancel">やめる</button></div></div>`
+        : `<button class="part ${stale(p) ? 'stale' : ''}" data-act="pAdd" data-i="${p.i}"><b>${esc(p.name)}</b><span class="pm">${p.minutes ? `⏱${p.minutes}分・` : ''}1か月 ${p.n30}回</span><span class="pm">最後：${p.last ? `${md(p.last)}（${p.ago === 0 ? 'きょう' : p.ago + '日前'}）` : 'まだ'}</span>${stale(p) ? '<span class="st">しばらくやっていない</span>' : ''}<span class="ed" data-act="pEdit" data-i="${p.i}" role="button" aria-label="直す">✎</span></button>`).join('') || '<div class="empty">部品がありません。下から足してください。</div>'}</div>
+      <form class="addp" id="addp"><input id="ap-name" placeholder="部品を足す（例：移動打ち込み）" maxlength="60"><input class="m" id="ap-min" type="number" min="0" max="300" placeholder="分" inputmode="numeric"><button class="btn">足す</button></form>
+      ${cands.length ? `<details style="margin-top:12px"><summary class="lnk" style="cursor:pointer;list-style:none">📓 日誌によく出る項目から足す（${cands.length}）</summary><div class="cands">${cands.map((o) => `<button data-act="pCand" data-k="${esc(o.k)}">＋ ${esc(o.name)}<em>${o.n}日</em></button>`).join('')}</div></details>` : ''}
+      ${saveNote()}
+    </section></div>
+    <section class="card sec tray"><h2><i class="tag" style="background:var(--acc)"></i>📋 メニューを組む</h2>
+      <div class="tf"><input type="date" id="t-date" value="${tray.date}" aria-label="日にち"><input type="time" id="t-start" value="${tray.start || ''}" aria-label="はじまり"><input class="full" id="t-title" value="${esc(tray.title)}" placeholder="題（例：キッズクラス）" maxlength="120"></div>
+      ${tray.items.length ? `<ol class="tl">${tray.items.map((x, i) => `<li><span>${esc(x.name)}</span><input type="number" min="0" max="300" value="${x.minutes || ''}" placeholder="分" data-tmin="${i}" inputmode="numeric" aria-label="分"><button data-act="tUp" data-i="${i}" aria-label="上へ">▲</button><button data-act="tDown" data-i="${i}" aria-label="下へ">▼</button><button data-act="tDel" data-i="${i}" aria-label="消す">✕</button></li>`).join('')}</ol>`
+        : '<div class="empty" style="padding:10px 0">左の部品を押すと、ここに順に並びます。</div>'}
+      <div class="tsum"><span>${tray.items.length}こ</span><span>合計 ${tot}分${tot >= 60 ? `（${Math.floor(tot / 60) ? Math.floor(tot / 60) + '時間' : ''}${tot % 60 ? (tot % 60) + '分' : ''}）` : ''}</span></div>
+      <div class="tbtns">${tray.items.length ? `<button class="btn" data-act="tNew">📓 ${md(tray.date)} の新しいメニューとして日誌に入れる</button>${dayMenus.map((m) => `<button class="sub" data-act="tAppend" data-id="${esc(m.id)}">「${esc(m.title || '練習')}」の最後に足す</button>`).join('')}<button class="lnk" data-act="tClear" style="justify-self:start;margin-top:4px">ぜんぶ外す</button>` : ''}</div>
+      <div id="t-msg"></div>
+    </section></div>`;
+  if (firstTime) JS.d.partsAuto = true;
+}
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'addp') return; e.preventDefault();
+  const name = $('#ap-name').value.trim(); if (!name) return;
+  JS.d.parts.push({ name: name.slice(0, 60), minutes: Math.max(0, Math.min(300, +$('#ap-min').value || 0)) }); saveSet(); renderParts(); toast('＋ 部品に足しました：' + name);
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 't-date') { tray.date = t.value || UI.day; saveTray(); renderParts(); }
+  if (t.id === 't-title') { tray.title = t.value; saveTray(); }
+  if (t.id === 't-start') { tray.start = t.value; saveTray(); }
+  if (t.dataset.tmin != null) { tray.items[+t.dataset.tmin].minutes = Math.max(0, Math.min(300, +t.value || 0)); saveTray(); renderParts(); }
+});
+async function trayToJournal(appendId) {
+  const items = tray.items.map((x) => ({ name: x.name, minutes: +x.minutes || 0, note: '' })), msg = $('#t-msg');
+  msg.innerHTML = '<div class="empty">日誌に入れています…</div>';
+  try {
+    let body, id;
+    if (appendId) { const m = (await JRget('api/menus?date=' + tray.date)).find((x) => x.id === appendId); if (!m) throw new Error('none');
+      id = m.id; body = { ...m, items: [...(m.items || []), ...items] }; }
+    else { id = rid(tray.date); body = { date: tray.date, title: tray.title.trim() || '練習', start_time: tray.start || null, items, from_kind: '', from_id: '', class_id: '', created_at: new Date().toISOString() }; }
+    const r = await JR.fetch('api/menus/' + id, { method: 'PUT', body: JSON.stringify(body) }); if (!r.ok) throw new Error('put ' + r.status);
+    const d = tray.date; tray.items = []; tray.title = ''; tray.start = ''; saveTray(); PM.at = 0;
+    await renderParts();
+    $('#t-msg').innerHTML = `<div class="ok">✅ ${md(d)} の日誌に入れました <button class="lnk" data-act="openDay" data-d="${d}">1日のページで見る ›</button></div>`;
+  } catch { msg.innerHTML = '<div class="err">入れられませんでした（電波を確認して、もう一度押してください）</div>'; }
+}
+
 /* ---------- 日誌・My schedule（今の画面をそのまま中に開く） ---------- */
 function openFrame(id, src, keep) {
   const f = $('#' + id);
@@ -469,10 +846,12 @@ function openFrame(id, src, keep) {
 function setTab(t) {
   UI.tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.tab === t)));
-  for (const p of ['today', 'cal', 'players', 'search']) $('#p-' + p).hidden = p !== t;
+  for (const p of ['today', 'cal', 'parts', 'players', 'search']) $('#p-' + p).hidden = p !== t;
   $('#f-journal').hidden = t !== 'journal'; $('#f-ms').hidden = true;
   if (t === 'today') renderDay();
   if (t === 'cal') renderCal();
+  if (t === 'parts') renderParts();
+  if (t === 'players') renderLoad();
   if (t === 'search') { renderSearch(); }
   if (t === 'journal') openFrame('f-journal', '../journal/?date=' + UI.day, true);
   scrollTo(0, 0);
@@ -489,6 +868,31 @@ document.addEventListener('click', (e) => {
   if (act === 'quick') runSearch(a.dataset.q);
   if (act === 'openJournal') { openFrame('f-journal', '../journal/?date=' + UI.day, false); setTab('journal'); }
   if (act === 'openMs') { openFrame('f-ms', '../', true); $('#f-ms').hidden = false; ensureMsBar(); }
+  // 🗺 年間の地図
+  if (act === 'openYear') { UI.calMode = 'year'; UI.year = +UI.day.slice(0, 4); setTab('cal'); }
+  if (act === 'calMode') { UI.calMode = a.dataset.m; renderCal(); }
+  if (act === 'yprev' || act === 'ynext') { UI.year += act === 'yprev' ? -1 : 1; renderYear(); }
+  if (act === 'brush') { UI.brush = a.dataset.b; renderYear(); }
+  // 📈 きつさの目安
+  if (act === 'ratioSave') { const v = Math.round((+$('#ratioIn').value || 1.5) * 10) / 10; JS.d.ratio = Math.min(3, Math.max(1.1, v)); saveSet(); renderLoad(); toast(`⚠ の目安を ×${JS.d.ratio} にしました`); }
+  // 🧩 部品箱
+  if (act === 'psort') { UI.psort = a.dataset.s; renderParts(); }
+  if (act === 'pAdd') { const p = JS.d.parts[+a.dataset.i]; if (!p) return; tray.items.push({ name: p.name, minutes: p.minutes || 0 }); saveTray(); renderParts(); toast(`＋ ${p.name}（${tray.items.length}こめ）`); }
+  if (act === 'pEdit') { e.stopPropagation(); pEdit = +a.dataset.i; renderParts().then(() => $('#pe-name')?.focus()); }
+  if (act === 'pCancel') { pEdit = null; renderParts(); }
+  if (act === 'pSave') { const p = JS.d.parts[+a.dataset.i], n = $('#pe-name').value.trim(); if (p && n) { p.name = n.slice(0, 60); p.minutes = Math.max(0, Math.min(300, +$('#pe-min').value || 0)); saveSet(); } pEdit = null; renderParts(); }
+  if (act === 'pDel') { const p = JS.d.parts[+a.dataset.i]; if (p && confirm(`「${p.name}」を部品箱から消しますか？（日誌のメニューは消えません）`)) { JS.d.parts.splice(+a.dataset.i, 1); saveSet(); } pEdit = null; renderParts(); }
+  if (act === 'pCand') { const o = itemIndex(PM.menus || []).find((x) => x.k === a.dataset.k); if (o) { JS.d.parts.push({ name: o.name, minutes: o.minutes }); saveSet(); renderParts(); toast('＋ 部品に足しました：' + o.name); } }
+  if (act === 'tUp' || act === 'tDown') { const i = +a.dataset.i, j = i + (act === 'tUp' ? -1 : 1); if (j >= 0 && j < tray.items.length) { [tray.items[i], tray.items[j]] = [tray.items[j], tray.items[i]]; saveTray(); renderParts(); } }
+  if (act === 'tDel') { tray.items.splice(+a.dataset.i, 1); saveTray(); renderParts(); }
+  if (act === 'tClear') { tray.items = []; saveTray(); renderParts(); }
+  if (act === 'tNew') trayToJournal(null);
+  if (act === 'tAppend') trayToJournal(a.dataset.id);
+});
+// 年間の地図：見るだけのときに週を押す → その週の1日のページ
+document.addEventListener('click', (e) => {
+  const w = e.target.closest('#ymap .wk'); if (!w || UI.brush) return;
+  UI.day = w.dataset.w; setTab('today');
 });
 function ensureMsBar() {
   const f = $('#f-ms'); if (f.querySelector('.frame-bar')) return;
@@ -513,7 +917,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { MS
 // ?date=YYYY-MM-DD で、その日を開く（あとで本部・通知からも開けるように）
 { const q = new URLSearchParams(location.search), d = q.get('date'), t = q.get('tab');
   if (/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { UI.day = d; UI.month = d.slice(0, 7); }
-  JR.ready().then(() => setTab(['today', 'cal', 'journal', 'players', 'search'].includes(t) ? t : 'today')); }
+  if (q.get('cal') === 'year') UI.calMode = 'year';
+  JR.ready().then(() => setTab(['today', 'cal', 'journal', 'parts', 'players', 'search'].includes(t) ? t : 'today')); }
 </script>
 </body>
 </html>
