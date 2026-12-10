@@ -323,6 +323,32 @@ body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cu
 .pz-list{margin:0 0 14px 1.3em;padding:0;font-size:14.5px;line-height:1.7;max-height:50vh;overflow:auto;word-break:break-word}
 .pz-list small{color:var(--faint);margin-left:6px}
 .pz-pop-f{display:flex;gap:8px;flex-wrap:wrap}
+/* 🔢 数のボタン・数の板（12/10 本人：見本 A） */
+.mi.has-amt{grid-template-columns:auto 1fr auto auto;grid-template-areas:"grip nm amt ops" "grip note note ops"}
+.amts{grid-area:amt;display:flex;gap:5px;align-items:center}
+.amt-ch{min-width:52px;min-height:40px;padding:0 10px;border-radius:10px;border:1.5px solid rgba(91,79,208,.35);background:rgba(91,79,208,.09);color:#4a3fc0;font-weight:800;font-size:14.5px;white-space:nowrap;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.amt-ch.add{font-weight:600;border-style:dashed;background:transparent;color:var(--faint);font-size:13px}
+.pz-quick .amts{display:inline-flex;margin-right:8px}
+.pz-quick small{color:var(--faint);font-size:11.5px;align-self:center}
+.npov{position:fixed;inset:0;z-index:90;background:rgba(15,18,35,.08)}
+.npov[hidden]{display:none}
+.npad{position:fixed;background:rgba(255,255,255,.98);border-radius:16px;box-shadow:0 12px 32px rgba(40,30,90,.28);border:1px solid var(--line2);padding:12px;box-sizing:border-box}
+.np-h{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.np-h b{font-size:15px;flex:1;min-width:0;word-break:break-word}
+.np-h span{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.np-big{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:10px}
+.np-pm{width:56px;height:56px;border-radius:14px;border:0;background:rgba(91,79,208,.12);color:#4a3fc0;font-size:28px;font-weight:800;touch-action:manipulation}
+.np-pm:active{background:rgba(91,79,208,.25)}
+.np-v{min-width:110px;text-align:center;font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}
+.np-v small{font-size:15px;color:var(--faint);font-weight:700;margin-left:2px}
+.np-q{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.np-q button{min-width:54px;min-height:42px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:#fff;font-weight:700;font-size:14.5px;touch-action:manipulation}
+.np-q button.cur{background:var(--grad);color:#fff;border-color:transparent}
+.np-kinds button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px}
+.np-kinds small{font-size:11px;color:var(--faint);font-weight:500}
+.np-f{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.np-f .lnk{font-size:13px;color:var(--faint)}
+.np-f .btn{height:40px}
 @media (max-width:760px){ .pz-chips,.pz-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px} .pz-chips::-webkit-scrollbar,.pz-row::-webkit-scrollbar{display:none} .pz-set,.pz-chip{flex:none} }
 .tpl-chip.blank{background:var(--grad);color:#fff;border-color:transparent;font-weight:700}
 .mn-help{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--dim)}
@@ -394,6 +420,7 @@ body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cu
   .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
   .undo-bar{bottom:calc(86px + env(safe-area-inset-bottom))}
   .mi{grid-template-columns:auto 1fr auto;grid-template-areas:"grip nm ops" "grip note note";gap:6px}
+  .mi.has-amt{grid-template-columns:auto 1fr auto;grid-template-areas:"grip nm amt" "grip note ops"} .mi.has-amt .ops{align-self:center} .amt-ch{min-height:44px;min-width:48px;padding:0 8px}
   .mi>.grip{width:22px;font-size:20px}   /* iPhone：項目名の欄を広く残す（長い名前が切れないように）。↑↓✕ も少し小さく・間もつめる */
   .mi{column-gap:5px} .mi .ops{gap:2px} .mi .ops .ib.sm{width:31px}
   .mi .ops{align-self:center;justify-content:flex-end}

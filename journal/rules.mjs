@@ -304,3 +304,73 @@ export function mergeMenu(base, mine, theirs) {
   } else out.items = mi;
   return out;
 }
+
+/* ---------- 項目の数（12/10 本人「200本 → 160本 のように、その場で簡単に変えたい」・見本 honbu/work/柔道日誌ピース/数の見本/A_押して板.png）----------
+   数は今まで通り項目の名前の文字の中（例「打ち込み 200本」「乱取り 3分×5」）。表は変えない
+   ・名前の「後ろ」にある数だけを読む（「30秒ダッシュ ×5」の 30秒、「3人打ち込み」の 3人 は名前の一部なので読まない）
+   ・きざみ（本人の条件）：本・回は 10 ずつ（151 などは出ない。10 より小さい時だけ 1 ずつ）／セット・× は 1 ずつ（奇数も）／
+     時間は 5〜45秒は 5・10・15・20・25・30・40・45、1分〜5分は 30秒ずつ、5分をこえたら 1分ずつ */
+const AMT_UNIT = '(本|回|秒|分|セット|sets?|rounds?|ラウンド|sec|min|reps?)';
+const AMT_TOK = String.raw`(?:(\d{1,4})\s*分\s*(\d{1,2})\s*秒|(\d{1,4})\s*${AMT_UNIT}|(?:×|(?<![A-Za-z])[xX])\s*(\d{1,3}))`;
+const AMT_TAIL = new RegExp(String.raw`(?:[\s　・,、]*${AMT_TOK})+[\s　]*$`, 'i');
+const amtTok = (t, off) => {
+  const text = t[0], start = off + t.index, end = start + text.length;
+  if (t[1] !== undefined) return { text, start, end, kind: 'time', val: +t[1] * 60 + +t[2], unit: '分秒' };
+  if (t[5] !== undefined) return { text, start, end, kind: 'set', val: +t[5], unit: '×', x: true };
+  const n = +t[3], u = t[4].toLowerCase();
+  if (/^(本|回|reps?)$/.test(u)) return { text, start, end, kind: 'cnt', val: n, unit: t[4] };
+  if (/^(セット|sets?|rounds?|ラウンド)$/.test(u)) return { text, start, end, kind: 'set', val: n, unit: t[4] };
+  if (u === '秒' || u === 'sec') return { text, start, end, kind: 'time', val: n, unit: t[4] };
+  return { text, start, end, kind: 'time', val: n * 60, unit: t[4] };   // 分・min
+};
+// 名前 → { base（数の前の名前）, tail（後ろの数の文字）, toks（1つずつ。start/end は名前の中の位置）}
+export function splitAmt(s) {
+  s = String(s || '');
+  const m = s.match(AMT_TAIL);
+  if (!m) return { base: s, tail: '', toks: [] };
+  const toks = [], re = new RegExp(AMT_TOK, 'gi'), tailRaw = s.slice(m.index);
+  let t; while ((t = re.exec(tailRaw))) toks.push(amtTok(t, m.index));
+  return { base: s.slice(0, m.index).replace(/[\s　]+$/, ''), tail: tailRaw.trim(), toks };
+}
+const LADDER = {
+  cnt: [...Array.from({ length: 10 }, (_, i) => i + 1), ...Array.from({ length: 99 }, (_, i) => 20 + i * 10)],        // 1〜10, 20, 30 … 1000
+  set: Array.from({ length: 50 }, (_, i) => i + 1),
+  time: [5, 10, 15, 20, 25, 30, 40, 45, ...Array.from({ length: 9 }, (_, i) => 60 + i * 30), ...Array.from({ length: 55 }, (_, i) => 360 + i * 60)], // 〜45秒, 1分〜5分は30秒, 6分〜60分
+};
+// − ＋ の次の数（はしごの上の、今より大きい／小さい一番近い数。端数の数からでもキリのいい数に乗る）
+export function stepAmt(tok, dir) {
+  const L = LADDER[tok.kind] || LADDER.set, v = tok.val;
+  if (dir > 0) return L.find((x) => x > v) ?? L[L.length - 1];
+  return [...L].reverse().find((x) => x < v) ?? L[0];
+}
+export function quickAmt(tok) {
+  if (tok.kind === 'cnt') return tok.val >= 20 ? [50, 100, 150, 200, 300] : [3, 5, 8, 10];
+  if (tok.kind === 'set') return [3, 4, 5, 6, 8, 10];
+  return tok.val < 60 ? [20, 30, 45, 60] : [60, 120, 180, 300, 600];
+}
+// 数 → 文字（もとの書き方に合わせる：×6 は ×、6セット は セット、45sec は sec のまま。1分をこえた秒は「1分30秒」）
+export function fmtAmt(tok, v) {
+  if (tok.kind === 'cnt') return `${v}${tok.unit}`;
+  if (tok.kind === 'set') return tok.x ? `×${v}` : `${v}${tok.unit}`;
+  if (tok.unit === 'sec' && v < 60) return `${v}sec`;
+  if (tok.unit === 'min' && v % 60 === 0) return `${v / 60}min`;
+  if (v < 60) return `${v}秒`;
+  return v % 60 ? `${Math.floor(v / 60)}分${v % 60}秒` : `${v / 60}分`;
+}
+export const amtLabel = (tok, v = tok.val) => tok.kind === 'time' ? fmtAmt({ ...tok, unit: '秒' }, v) : String(v);
+// 名前の i 番目の数を新しい文字に（ほかの文字はそのまま）
+export function replaceAmt(s, i, text) {
+  const t = splitAmt(s).toks[i]; if (!t) return s;
+  const lead = t.text.match(/^[\s　・,、]*/)[0];   // 数の前の空白・区切りはそのまま
+  return s.slice(0, t.start) + lead + text + s.slice(t.end);
+}
+export const AMT_KINDS = [['cnt', '本数', '100本'], ['set', 'セット', '×3'], ['sec', '秒', '30秒'], ['min', '分', '3分']];
+export function addAmt(s, kind) {
+  s = String(s || '').replace(/[\s　]+$/, '');
+  const d = (AMT_KINDS.find((k) => k[0] === kind) || AMT_KINDS[0])[2];
+  return s ? `${s}${kind === 'set' && splitAmt(s).toks.length ? '' : ' '}${d}` : d;   // 「乱取り 3分」に × なら「乱取り 3分×3」
+}
+export function removeAmt(s, i) {
+  const t = splitAmt(s).toks[i]; if (!t) return s;
+  return (s.slice(0, t.start) + s.slice(t.end)).replace(/[\s　]+$/, '');
+}

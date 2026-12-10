@@ -17,7 +17,8 @@
      予定から入って、まだ選んでいないメニューは、時間が近いクラスに「予定に近い」の印だけ（勝手には決めない）。2つ目のメニューは残りのクラスを先に選ぶ
    使っている部品（index.html 側）：$, state, openDate, today, parseD, WD, hhmm, escapeHtml, toast, closeSide, renderList, layout, Outbox, pageRead
    ========================================================= */
-import { mergeMenu, menuKey, menuFromLines, isCalId, arcParts, arcPhotos, arcPlain, classFor, classesOn, minutesBetween, pickClass, monthOf } from './rules.mjs';
+import { mergeMenu, menuKey, menuFromLines, isCalId, arcParts, arcPhotos, arcPlain, classFor, classesOn, minutesBetween, pickClass, monthOf,
+  splitAmt, stepAmt, quickAmt, fmtAmt, amtLabel, replaceAmt, addAmt, removeAmt, AMT_KINDS } from './rules.mjs';
 const CLOUD = !!(window.JR && window.JR.cloud);
 const esc = (s) => escapeHtml(String(s ?? ''));
 const isoNow = () => new Date().toISOString();
@@ -171,15 +172,24 @@ Outbox.on((it) => { if (it.op === 'put' && !timers.has(it.kind + '/' + it.id)) a
 /* =========================================================
    メニューの項目（メニューと型で同じ部品）。名前とメモだけ（時間は書かない）
    ========================================================= */
-function itemsHTML(items, { ph = 'メモ（なくてもOK）', nph = '例：打ち込み（背負い）' } = {}) {
+// 数のボタン（12/10）：amt='name' は名前の後ろの数（名前の欄には数の前だけ出す）、'note' はメモの欄の数（🧩 ピースの「いつもの数」）
+function amtChips(str) {
+  const toks = splitAmt(str).toks;
+  return `<span class="amts">${toks.map((t, j) => `<button type="button" class="amt-ch" data-amt="${j}" title="押すと数を変えられます">${esc(t.text.trim())}</button>`).join('')
+    || '<button type="button" class="amt-ch add" data-amt="add" title="本数・セット・時間を足す">＋数</button>'}</span>`;
+}
+function itemsHTML(items, { ph = 'メモ（なくてもOK）', nph = '例：打ち込み（背負い）', amt = 'name' } = {}) {
   if (!items.length) return '<div class="mn-empty">まだ項目がありません。「＋ 足す」で入れます</div>';
-  return items.map((it, i) => `<div class="mi" data-i="${i}">
+  return items.map((it, i) => {
+    const name = String(it.name || ''), sp = amt === 'name' ? splitAmt(name) : null, cut = sp && sp.toks.length && sp.base.trim();
+    return `<div class="mi${amt ? ' has-amt' : ''}" data-i="${i}">
     <button type="button" class="grip" title="つかんで上下に動かすと順番が変わります" aria-label="つかんで動かす">≡</button>
-    <input class="nm" data-f="name" value="${esc(it.name)}" placeholder="${esc(nph)}" maxlength="120">
+    <input class="nm" data-f="name" value="${esc(cut ? sp.base : name)}"${cut ? ` data-tail="${esc(name.slice(sp.base.length))}"` : ''} placeholder="${esc(nph)}" maxlength="120">
+    ${amt ? amtChips(amt === 'note' ? it.note : name) : ''}
     <input type="hidden" class="note" data-f="note" value="${esc(it.note)}">
     <button type="button" class="note-btn${it.note ? '' : ' empty'}" data-ph="${esc(ph)}">${it.note ? esc(it.note) : esc(ph)}</button>
     <span class="ops"><button class="ib sm" data-act="up" title="上へ" ${i === 0 ? 'disabled' : ''}>↑</button><button class="ib sm" data-act="down" title="下へ" ${i === items.length - 1 ? 'disabled' : ''}>↓</button><button class="ib sm" data-act="rm" title="この項目を消す">✕</button></span>
-  </div>`).join('');
+  </div>`; }).join('');
 }
 const count = (items) => `${items.length}つ`;
 // 項目の入力 → 中身を直す（並びは変えないので、描き直さない）
@@ -187,7 +197,8 @@ function itemInput(items, t) {
   const row = t.closest('.mi'); if (!row || !t.dataset.f) return false;
   const it = items[+row.dataset.i]; if (!it) return false;
   if (t.dataset.f !== 'name' && t.dataset.f !== 'note') return false;
-  it[t.dataset.f] = t.value;
+  // 名前の欄に数の前だけ出している時は、後ろの数（data-tail）をつけて残す
+  it[t.dataset.f] = t.dataset.f === 'name' && t.dataset.tail ? (t.value.trim() ? t.value.replace(/[\s　]+$/, '') + t.dataset.tail : t.dataset.tail.trim()) : t.value;
   if (t.dataset.f === 'note') showNote(row.querySelector('.note-btn'), t.value);
   return true;
 }
@@ -422,6 +433,7 @@ function renderMenus() {
   const ae = document.activeElement;
   if (ae && vMenu.contains(ae) && ae.matches('input, textarea')) return;   // 打っている途中は描き直さない（文字が消えないように）
   if (!nov.hidden) return;                 // メモの大きな入力画面を開いている間も描き直さない
+  if (!npov.hidden) return;                // 数の板を開いている間も（押している数のボタンが消えないように）
   const co = carry.items.length ? `<div class="todo" id="carry"><b>🔁 前回の振り返りから（${dlabel(carry.from_date)}）</b>
       <ul>${carry.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><small>「次へ」の印をつけた所だけ。メニューは自分で決めます（勝手には変えません）</small></div>` : '';
   const cards = Day.menus.map((m) => `<section class="card glass mn" data-menu="${m.id}">
@@ -676,7 +688,7 @@ function openPiecePop(m, i) {
   PZ = { kind: 'piece', menu: m.id, i };
   pz.innerHTML = `<div class="pz-pop glass" role="dialog"><div class="pz-pop-h"><b>${esc(p.name)}</b><button class="ib" data-act="pz-close" title="閉じる">✕</button></div>
     <label class="pz-amt">数・時間<input id="pzAmt" value="${esc(p.note || '')}" placeholder="例：3分×5・200本（なくてもOK）" maxlength="40"></label>
-    <div class="pz-quick">${['×3', '×5', '×8', '30秒', '1分', '3分', '100本', '200本'].map((q) => `<button class="pz-q" data-act="pz-q" data-q="${q}">${q}</button>`).join('')}</div>
+    <div class="pz-quick" id="pzChips">${amtChips(p.note || '')}<small>押すと − ＋ で変えられる</small></div>
     <div class="pz-pop-f"><button class="btn" data-act="pz-put">この数で足す</button><button class="btn sub" data-act="pz-keep">いつもの数にする</button></div></div>`;
   pz.hidden = false; pzAt = Date.now();
 }
@@ -695,7 +707,6 @@ pz.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b || !PZ) return;
   const act = b.dataset.act, m = Day.menus.find((x) => x.id === PZ.menu);
   if (act === 'pz-close') return closePz();
-  if (act === 'pz-q') { const inp = $('pzAmt'), q = b.dataset.q; inp.value = /^×/.test(q) ? inp.value.replace(/×\d+$/, '') + q : q + (inp.value.match(/×\d+$/)?.[0] || ''); return; }
   if (act === 'pz-put' && m) { const p = pieceItems()[PZ.i]; const amt = $('pzAmt').value; closePz(); if (p) putPiece(m, joinAmt(p.name, amt)); return; }
   if (act === 'pz-keep') {
     const row = ensurePieceRow(), p = row.items.filter((x) => String(x.name || '').trim())[PZ.i], amt = $('pzAmt').value.trim().slice(0, 40);
@@ -724,6 +735,119 @@ vMenu.addEventListener('click', (e) => { if (lpFired && Date.now() - lpFired < 8
 vMenu.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-long]')) e.preventDefault(); });
 
 /* =========================================================
+   🔢 数の板（12/10 本人：見本 A「数字を1回押すと小さな板。− ＋ とよく使う数。押したらすぐ反映、外を押せば閉じる」）
+   ・メニューの項目・📦 セットの中身・🧩 ピース（直す画面・長押しの小窓）で同じ板
+   ・数は名前（ピースはいつもの数）の文字のまま書きかえる。きざみは rules.mjs の stepAmt（本は10・セットは1・時間はキリのいい数だけ）
+   ・閉じた時に変わっていれば下に「戻す」（6秒）。開いている間は一覧を描き直さない
+   ========================================================= */
+const npov = document.createElement('div');
+npov.className = 'npov'; npov.hidden = true;
+npov.innerHTML = '<div class="npad" role="dialog" aria-label="数を変える"></div>';
+document.body.appendChild(npov);
+const npad = npov.querySelector('.npad');
+let NP = null;   // { ctx, idx, btn, before, picking }
+// 押した数のボタン → どの文字を直すか（get・set）。項目は毎回その場で探す（ほかの端末の直しで items が入れかわっても書きこめるように）
+function amtCtx(btn) {
+  if (btn.closest('#pzChips')) {
+    const inp = $('pzAmt'), p = PZ && pieceItems()[PZ.i];
+    return { noUndo: true, label: p ? p.name : '数', get: () => inp.value, set: (v) => { inp.value = v; }, after: () => { $('pzChips').innerHTML = amtChips(inp.value) + '<small>押すと − ＋ で変えられる</small>'; } };
+  }
+  const row = btn.closest('.mi'); if (!row) return null;
+  const i = +row.dataset.i;
+  if (vMenu.contains(row)) {
+    const m = menuOf(row); if (!m || !m.items[i]) return null;
+    return { label: () => splitAmt(m.items[i].name).base || '項目', get: () => m.items[i]?.name || '', set: (v) => { if (!m.items[i]) return; m.items[i].name = v; saveLater('menus', m); syncTail(row, v); },
+      after: () => { document.activeElement?.blur?.(); renderMenus(); }, menu: m };
+  }
+  if (tov.contains(row) && TP && TP.kind === 'tpl') {
+    const t = TP.row, f = isPieces(t) ? 'note' : 'name';
+    return { label: () => (f === 'note' ? t.items[i]?.name : splitAmt(t.items[i]?.name).base) || '項目', get: () => t.items[i]?.[f] || '',
+      set: (v) => { if (!t.items[i]) return; t.items[i][f] = v; saveLater('templates', t);
+        if (f === 'note') { const h = row.querySelector('input.note'); if (h) h.value = v; showNote(row.querySelector('.note-btn'), v); } else syncTail(row, v); },
+      after: () => { renderTplList(); if (TP && TP.row === t) { const sc = tov.querySelector('.rv-body')?.scrollTop || 0; openTemplate(t); const bd = tov.querySelector('.rv-body'); if (bd) bd.scrollTop = sc; } } };
+  }
+  return null;
+}
+// 名前の欄（数の前だけ出している）の data-tail を合わせる
+function syncTail(row, v) {
+  const inp = row.querySelector('input.nm'); if (!inp) return;
+  const sp = splitAmt(v);
+  if (sp.toks.length && sp.base.trim()) { inp.dataset.tail = v.slice(sp.base.length); if (inp.value !== sp.base) inp.value = sp.base; }
+  else { delete inp.dataset.tail; inp.value = v; }
+}
+const kindName = { cnt: '本数・回数（10 ずつ）', set: 'セット（1 ずつ）', time: '時間' };
+function drawPad() {
+  const { ctx, idx } = NP, label = typeof ctx.label === 'function' ? ctx.label() : ctx.label;
+  if (NP.picking) {
+    npad.innerHTML = `<div class="np-h"><b>${esc(label)}</b><span>何を足す？</span></div>
+      <div class="np-q np-kinds">${AMT_KINDS.map(([k, nm, ex]) => `<button type="button" data-np="kind" data-k="${k}">${nm}<small>${ex}</small></button>`).join('')}</div>
+      <div class="np-f"><button type="button" class="lnk" data-np="close">閉じる</button></div>`;
+    return placePad();
+  }
+  const tok = splitAmt(ctx.get()).toks[idx];
+  if (!tok) return closePad();
+  const unit = tok.kind === 'time' ? '' : tok.kind === 'set' ? (tok.x ? '' : tok.unit) : tok.unit;
+  const q = quickAmt(tok).map((v) => `<button type="button" data-np="set" data-v="${v}" class="${v === tok.val ? 'cur' : ''}">${tok.kind === 'set' && tok.x ? '×' : ''}${amtLabel(tok, v)}</button>`).join('');
+  npad.innerHTML = `<div class="np-h"><b>${esc(label)}</b><span>${kindName[tok.kind]}</span></div>
+    <div class="np-big"><button type="button" class="np-pm" data-np="dn" aria-label="減らす">−</button><span class="np-v">${tok.kind === 'set' && tok.x ? '×' : ''}${esc(amtLabel(tok))}<small>${esc(unit)}</small></span><button type="button" class="np-pm" data-np="up" aria-label="増やす">＋</button></div>
+    <div class="np-q">${q}</div>
+    <div class="np-f"><button type="button" class="lnk" data-np="rm">この数を外す</button><button type="button" class="btn sub" data-np="close">閉じる</button></div>`;
+  placePad();
+}
+function placePad() {
+  const r = NP.btn.isConnected ? NP.btn.getBoundingClientRect() : NP.rect, W = innerWidth, H = vv ? vv.height : innerHeight;
+  NP.rect = r;
+  const w = Math.min(330, W - 16); npad.style.width = w + 'px';
+  const h = npad.offsetHeight;
+  const left = Math.max(8, Math.min(W - w - 8, r.left + r.width / 2 - w / 2));
+  let top = r.bottom + 8; if (top + h > H - 8) top = Math.max(8, r.top - h - 8);
+  npad.style.left = left + 'px'; npad.style.top = top + 'px';
+}
+function openPad(btn) {
+  const ctx = amtCtx(btn); if (!ctx) return;
+  document.activeElement?.blur?.();
+  const add = btn.dataset.amt === 'add';
+  NP = { ctx, btn, idx: add ? -1 : +btn.dataset.amt, before: ctx.get(), picking: add };
+  npov.hidden = false; drawPad();
+}
+function applyPad(next) {
+  const { ctx } = NP; ctx.set(next);
+  const toks = splitAmt(next).toks, t = toks[NP.idx];
+  if (t && NP.btn.isConnected) { NP.btn.textContent = t.text.trim(); NP.btn.classList.remove('add'); NP.btn.dataset.amt = String(NP.idx); }
+  drawPad();
+}
+function closePad() {
+  if (!NP) { npov.hidden = true; return; }
+  const { ctx, before } = NP, now = ctx.get(), label = typeof ctx.label === 'function' ? ctx.label() : ctx.label;
+  NP = null; npov.hidden = true; npad.innerHTML = '';
+  if (ctx.after) ctx.after();
+  if (now !== before && !ctx.noUndo) {   // 長押しの小窓の中は、まだ足していないので「戻す」は出さない
+    const tail = splitAmt(now).tail;
+    bar(`「${label}」を ${tail || '数なし'} にしました`, () => { ctx.set(before); if (ctx.after) ctx.after(); });
+  }
+}
+npov.addEventListener('click', (e) => {
+  if (!NP) return closePad();
+  const b = e.target.closest('[data-np]');
+  if (!b) { if (!npad.contains(e.target)) closePad(); return; }
+  const act = b.dataset.np, cur = NP.ctx.get();
+  if (act === 'close') return closePad();
+  if (act === 'kind') { const nx = addAmt(cur, b.dataset.k); NP.picking = false; NP.idx = splitAmt(nx).toks.length - 1; return applyPad(nx); }
+  const tok = splitAmt(cur).toks[NP.idx]; if (!tok) return closePad();
+  if (act === 'rm') { NP.ctx.set(removeAmt(cur, NP.idx)); return closePad(); }
+  const v = act === 'up' ? stepAmt(tok, 1) : act === 'dn' ? stepAmt(tok, -1) : +b.dataset.v;
+  if (v && v !== tok.val) applyPad(replaceAmt(cur, NP.idx, fmtAmt(tok, v)));
+});
+document.addEventListener('keydown', (e) => { if (!npov.hidden && e.key === 'Escape') closePad(); });
+addEventListener('resize', () => { if (NP) placePad(); });
+// 数のボタン：どの画面でも押すと板（ほかの「押す」より先に受ける）
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.amt-ch'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); openPad(b);
+}, true);
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'pzAmt') $('pzChips').innerHTML = amtChips(e.target.value) + '<small>押すと − ＋ で変えられる</small>'; });
+
+/* =========================================================
    練習メニューの型（左の一覧。開くと上に重ねて出す）
    ========================================================= */
 const tov = document.createElement('div');
@@ -743,7 +867,7 @@ function openTemplate(t) {
     <div class="rv-head"><b>🧩 ピースを直す</b><span class="rv-save"></span><button class="ib" data-act="close" title="閉じる">✕</button></div>
     <div class="rv-body">
       <div class="mn-sub"><span class="mn-count">${count(t.items)}</span><span>押すと今日のメニューに1つ入ります。下の欄は「いつもの数」。≡ で並べかえ（前にあるほど先に出る）</span></div>
-      <div class="mn-items">${itemsHTML(t.items, { ph: 'いつもの数（例 3分×5・なくてもOK）', nph: 'ピースの名前（例：移動打ち込み）' })}</div>
+      <div class="mn-items">${itemsHTML(t.items, { ph: 'いつもの数（例 3分×5・なくてもOK）', nph: 'ピースの名前（例：移動打ち込み）', amt: 'note' })}</div>
       <div class="row"><button class="btn sub" data-act="add-item">＋ ピースを足す</button></div>
     </div>
     <div class="rv-foot"><span></span><button class="btn" data-act="close">閉じる</button></div></div>`;
