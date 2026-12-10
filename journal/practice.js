@@ -67,8 +67,10 @@ async function loadDay(d) {
 async function loadTemplates() {
   Day.templates = await Outbox.list('templates', 'api/templates');
   Day.templates.sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.created_at).localeCompare(String(b.created_at)));
+  seedPieces();
   renderTplList();
 }
+
 function reload(d) { Day.loading = loadDay(d || state.date || today()); return Day.loading; }
 addEventListener('jr:date', (e) => reload(e.detail));
 
@@ -169,13 +171,13 @@ Outbox.on((it) => { if (it.op === 'put' && !timers.has(it.kind + '/' + it.id)) a
 /* =========================================================
    メニューの項目（メニューと型で同じ部品）。名前とメモだけ（時間は書かない）
    ========================================================= */
-function itemsHTML(items) {
+function itemsHTML(items, { ph = 'メモ（なくてもOK）', nph = '例：打ち込み（背負い）' } = {}) {
   if (!items.length) return '<div class="mn-empty">まだ項目がありません。「＋ 足す」で入れます</div>';
   return items.map((it, i) => `<div class="mi" data-i="${i}">
     <button type="button" class="grip" title="つかんで上下に動かすと順番が変わります" aria-label="つかんで動かす">≡</button>
-    <input class="nm" data-f="name" value="${esc(it.name)}" placeholder="例：打ち込み（背負い）" maxlength="120">
+    <input class="nm" data-f="name" value="${esc(it.name)}" placeholder="${esc(nph)}" maxlength="120">
     <input type="hidden" class="note" data-f="note" value="${esc(it.note)}">
-    <button type="button" class="note-btn${it.note ? '' : ' empty'}">${it.note ? esc(it.note) : 'メモ（なくてもOK）'}</button>
+    <button type="button" class="note-btn${it.note ? '' : ' empty'}" data-ph="${esc(ph)}">${it.note ? esc(it.note) : esc(ph)}</button>
     <span class="ops"><button class="ib sm" data-act="up" title="上へ" ${i === 0 ? 'disabled' : ''}>↑</button><button class="ib sm" data-act="down" title="下へ" ${i === items.length - 1 ? 'disabled' : ''}>↓</button><button class="ib sm" data-act="rm" title="この項目を消す">✕</button></span>
   </div>`).join('');
 }
@@ -192,7 +194,7 @@ function itemInput(items, t) {
 // メモは押すと大きな入力画面が出る（全文が見える・10/27 本人の希望）。一覧では全文を折り返して出す
 function showNote(b, v) {
   if (!b) return;
-  b.textContent = v || 'メモ（なくてもOK）'; b.classList.toggle('empty', !v);
+  b.textContent = v || b.dataset.ph || 'メモ（なくてもOK）'; b.classList.toggle('empty', !v);
 }
 const nov = document.createElement('div');
 nov.className = 'rv-ov note-ov'; nov.hidden = true;
@@ -250,6 +252,7 @@ function openNote(b) {
   const row = b.closest('.mi'); noteIn = row.querySelector('input.note');
   noteMenu = row.closest('[data-menu]')?.dataset.menu || null; noteI = +row.dataset.i;
   nov.querySelector('.note-ttl').textContent = (row.querySelector('.nm').value || '').trim() || 'メモ';
+  ntx.placeholder = b.dataset.ph || 'メモ（なくてもOK）';
   ntx.value = noteIn.value; nov.hidden = false; fitH = -1; fitY = 0; fitN = 0; nov.style.transform = ''; fitNote();
   ntx.focus({ preventScroll: true }); ntx.setSelectionRange(ntx.value.length, ntx.value.length);
 }
@@ -398,7 +401,7 @@ function withNextClass(nm) {
   return rest.length ? pickClass(nm, rest[0]) : nm;
 }
 function fromLabel0(m) {
-  if (m.from_kind === 'template') { const t = Day.templates.find((x) => x.id === m.from_id); return `<span class="chip">型「${esc(t ? t.name : '…')}」から</span>`; }
+  if (m.from_kind === 'template') { const t = Day.templates.find((x) => x.id === m.from_id); return `<span class="chip">📦「${esc(t ? t.name : '…')}」から</span>`; }
   if (m.from_kind === 'notion') return '<span class="chip">昔の記録（Notion）から</span>';
   if (m.from_kind === 'page') return '<span class="chip">✍️ 手書きから</span>';
   if (!m.from_kind && isCalId(m.id) && !m.class_id) return '<span class="chip">📅 予定から（手で直したので予定とは別）</span>';
@@ -428,9 +431,10 @@ function renderMenus() {
         ${atHTML(m)}
       </div>
       <div class="mn-sub"><span class="mn-count">${count(m.items)}</span>${fromLabel(m)}<span class="mn-st"></span></div>
+      ${setsHTML(m)}
       <div class="mn-items">${itemsHTML(m.items)}</div>
-      ${m.items.length ? '' : tplChips('fill')}
-      <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button><button class="btn sub" data-act="from-ink">✍️ 手書きからメニューにする</button><button class="btn sub" data-act="to-tpl">📋 型として保存</button><button class="lnk del" data-act="del-menu">このメニューを消す</button></div>
+      ${piecesHTML(m)}
+      <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button><button class="btn sub" data-act="from-ink">✍️ 手書きからメニューにする</button><button class="btn sub" data-act="to-tpl">📦 セットとして保存</button><button class="lnk del" data-act="del-menu">このメニューを消す</button></div>
     </section>`).join('');
   const create = `<section class="card glass mn-new">
       <h3>${Day.menus.length ? '＋ もう1つメニューを作る <span>1日に2回の練習など</span>' : '📋 この日のメニューはまだありません'}</h3>
@@ -443,7 +447,7 @@ function renderMenus() {
 }
 // 型のボタン（1回押すだけで入る）。new = 新しいメニューを作る／fill = 空のメニューに入れる
 function tplChips(mode) {
-  const ts = Day.templates;
+  const ts = setList();
   return `<div class="tpl-chips">${mode === 'new' ? '<button class="tpl-chip blank" data-act="new-blank">＋ 白紙から作る</button>' : ''}
     ${ts.map((t) => `<button class="tpl-chip" data-act="${mode}-tpl" data-t="${t.id}">📋 ${esc(t.name)}から<small>${t.items.length}つ</small></button>`).join('')}
     ${!ts.length && mode === 'new' ? '<span class="mn-empty">型はまだありません（左の「練習メニューの型」で作る・メニューを「型として保存」）</span>' : ''}</div>`;
@@ -486,6 +490,21 @@ vMenu.addEventListener('click', (e) => {
     Object.assign(m, pickClass(m, c, prev)); others.delete(m.id); fixing.delete(m.id);
     Day.menus.sort((a, b2) => (a.start_time || '99').localeCompare(b2.start_time || '99') || String(a.created_at).localeCompare(String(b2.created_at)));
     saveLater('menus', m, 0); document.activeElement?.blur?.(); renderMenus(); return;
+  }
+  // 📦 セット・🧩 ピース（12/10）
+  if (act === 'set-in') { const t = setList().find((x) => x.id === b.dataset.t); if (t) putSet(m, t); return; }
+  if (act === 'set-open') { const t = setList().find((x) => x.id === b.dataset.t); if (t) openTemplate(t); return; }
+  if (act === 'set-edit') { setEdit = !setEdit; document.activeElement?.blur?.(); renderMenus(); return; }
+  if (act === 'set-new') { $('tplNew').click(); return; }
+  if (act === 'pz-add') { const p = pieceItems()[+b.dataset.p]; if (p) putPiece(m, joinAmt(p.name, p.note)); return; }
+  if (act === 'pz-all') { if (allOpen.has(m.id)) allOpen.delete(m.id); else allOpen.add(m.id); document.activeElement?.blur?.(); renderMenus(); return; }
+  if (act === 'pz-edit') { openTemplate(ensurePieceRow()); return; }
+  if (act === 'rm') {   // 外したら下に「戻す」（6秒）
+    const i = +(b.closest('.mi')?.dataset.i ?? -1), it = m.items[i]; if (!it) return;
+    const before = clone(m.items); m.items.splice(i, 1);
+    saveLater('menus', m); document.activeElement?.blur?.(); renderMenus();
+    bar(`「${String(it.name || '').trim() || '名前なし'}」を外しました`, () => { m.items = before; saveLater('menus', m, 0); renderMenus(); });
+    return;
   }
   if (act === 'fix-time') { fixing.add(m.id); document.activeElement?.blur?.(); renderMenus(); setTimeout(() => vMenu.querySelector(`[data-menu="${m.id}"] [data-k=start_time]`)?.focus(), 30); return; }
   if (act === 'fill-tpl') { const t = Day.templates.find((x) => x.id === b.dataset.t); if (!t) return; m.items = clone(t.items); m.from_kind = 'template'; m.from_id = t.id; }
@@ -562,6 +581,149 @@ function bar(msg, undo) {
 undoBar.querySelector('button').addEventListener('click', () => { const f = undoFn; undoFn = null; undoBar.hidden = true; clearTimeout(undoT); if (f) { f(); toast('戻しました'); } });
 
 /* =========================================================
+   🧩 ピース・📦 いつものセット（12/10 本人：見本 C×X「いつものメニューをパッパと入れる」・honbu/work/柔道日誌ピース/C_合体.png）
+   ・📦 セット＝今までの「練習メニューの型」（jr_templates）。押すとその型が丸ごと入る（空のメニューなら置きかえ・項目があれば後ろに足す）
+   ・🧩 ピース＝型の表の特別な1行（id 'jr-pieces'）。items の name＝ピースの名前、note＝いつもの数（例 3分×5）。押すと「名前 数」で1つ足す
+     → 表は足さない・変えない（今の型と同じ保存のしかた）。型の一覧・「型から」には出さない
+   ・はじめの1回だけ（ピースの行がまだない・つながっている時）、10/30〜12/9 の日誌によく出た 18 こ・クラスのセット 4 つを入れる
+     （同じ名前の型がもうあれば、そのセットは入れない。ピースの行があれば二度と入れない＝消したものは戻ってこない）
+   ・長押し：ピース＝数を変えて足す・いつもの数にする／セット＝中身を全部見る。「…」で切れた名前も長押しで全文
+   ・外した項目は下に「戻す」（6秒）。書いたらすぐ自動で保存（今までと同じ Outbox）
+   ========================================================= */
+const PIECES_ID = 'jr-pieces';
+const PIECE_SEED = [
+  ['打ち込み', '200本'], ['3人打ち込み', '5本×6'], ['持ち上げ打ち込み', '30秒×3'], ['スピード打ち込み', '20秒×5'], ['シチュエーション打ち込み', '30秒×4'],
+  ['立技打ち込み', ''], ['打ち込みサーキット', '×2'], ['投げ込み', '5本×3'], ['寝技打ち込み', '1分×3'], ['寝技乱取り', '45秒×5'], ['世界一周', ''],
+  ['乱取り', '3分×5'], ['組み手乱取り', '30秒×8'], ['2人組トレ', ''], ['サーキット', ''], ['30秒ダッシュ', '×5'], ['内股ケンケン', ''], ['両足ジャンプ', ''],
+].map(([name, note]) => ({ name, note }));
+const SET_SEED = [
+  ['jr-set-extra', 'エクストラ', [['打ち込み', '200本'], ['3人打ち込み', '5本×6'], ['スピード打ち込み', '20秒×5'], ['投げ込み', '5本×3'], ['乱取り', '3分×6'], ['打ち込みサーキット', '×2'], ['30秒ダッシュ', '×5']]],
+  ['jr-set-advance', 'アドバンス', [['2人組トレ', ''], ['寝技打ち込み', '1分×3'], ['寝技乱取り', '45秒×5'], ['立技打ち込み', ''], ['シチュエーション打ち込み', '30秒×4'], ['打ち込みサーキット', ''], ['乱取り', '3分×5']]],
+  ['jr-set-adult', 'アダルト', [['サーキット', ''], ['3人打ち込み', ''], ['打ち込み', '30秒×5'], ['投げ込み', ''], ['今日の技', ''], ['乱取り', '2分×5']]],
+  ['jr-set-weekend', '週末 Judo', [['打ち込み', '200本'], ['持ち上げ打ち込み', ''], ['組み手反復', ''], ['投げ込み', '3本×5'], ['乱取り', '2分×8'], ['打ち込みサーキット', ''], ['30秒ダッシュ', '×4']]],
+];
+const joinAmt = (name, amt) => [String(name || '').trim(), String(amt || '').trim()].filter(Boolean).join(' ');
+const isPieces = (t) => !!t && t.id === PIECES_ID;
+const setList = () => Day.templates.filter((t) => !isPieces(t));
+const pieceRow = () => Day.templates.find(isPieces) || null;
+const pieceItems = () => (pieceRow() ? pieceRow().items : PIECE_SEED).filter((p) => String(p.name || '').trim());
+function seedPieces() {
+  if (pieceRow() || Outbox.isOffline()) return;
+  const now = isoNow(), names = new Set(Day.templates.map((t) => normName(t.name)));
+  const add = (t) => { Day.templates.push(t); saveLater('templates', t, 0); };
+  let sort = Day.templates.length;
+  for (const [id, name, items] of SET_SEED) {
+    if (names.has(normName(name)) || Day.templates.some((t) => t.id === id)) continue;
+    add({ id, name, items: items.map(([n, a]) => ({ name: joinAmt(n, a), note: '' })), sort: sort++, created_at: now, updated_at: now });
+  }
+  add({ id: PIECES_ID, name: '🧩 ピース', items: clone(PIECE_SEED), sort: 9999, created_at: now, updated_at: now });
+}
+function ensurePieceRow() {
+  if (pieceRow()) return pieceRow();
+  const now = isoNow(), t = { id: PIECES_ID, name: '🧩 ピース', items: clone(PIECE_SEED), sort: 9999, created_at: now, updated_at: now };
+  Day.templates.push(t); saveLater('templates', t, 0); return t;
+}
+const normName = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s　・（）()「」]/g, '');
+// 今日のクラスのセット：メニューのクラス（なければ予定に近いクラス）の名前か、メニューの題に、セットの名前がふくまれる
+function todaySet(m) {
+  const c = (m.class_id && classes.find((x) => x.id === m.class_id)) || classFor(m, classes) || null;
+  const words = [c && c.name, m.title].map(normName).filter((w) => w && w !== '練習');
+  return setList().find((t) => { const n = normName(t.name); return n && words.some((w) => w.includes(n) || n.includes(w)); }) || null;
+}
+const hasPiece = (m, p) => { const n = normName(p.name); return m.items.some((it) => normName(it.name).startsWith(n)); };
+const allOpen = new Set();      // 「すべて」を開いているメニュー
+let setEdit = false;            // 📦 セットを直すとき（押すと中身を開く）
+function setsHTML(m) {
+  const ts = setList(), tod = todaySet(m);
+  const order = tod ? [tod, ...ts.filter((t) => t !== tod)] : ts;
+  const btn = (t) => `<button class="pz-set${t === tod ? ' today' : ''}${setEdit ? ' edit' : ''}" data-act="${setEdit ? 'set-open' : 'set-in'}" data-t="${esc(t.id)}" data-long="set" title="${esc(t.name)}"><b>${setEdit ? '✏️ ' : ''}${esc(t.name)}</b><small>${t === tod ? '今日のクラス・' : ''}${t.items.length}つ</small></button>`;
+  return `<div class="pz-box pz-sets"><div class="pz-h"><b>📦 セットで入れる</b><small>${setEdit ? '押すと中身を直せます' : '押すと丸ごと入る・長押しで中身'}</small>
+      <button class="lnk" data-act="set-edit">${setEdit ? '✓ 直し終わる' : '✏️ 直す'}</button></div>
+    <div class="pz-row">${order.map(btn).join('')}${setEdit ? '<button class="pz-set ghost" data-act="set-new"><b>＋ 新しいセット</b><small>空から作る</small></button>' : ''}
+      ${!ts.length && !setEdit ? '<span class="mn-empty">セットはまだありません（「📋 型として保存」か「✏️ 直す」で作る）</span>' : ''}</div></div>`;
+}
+function piecesHTML(m) {
+  const ps = pieceItems().map((p, i) => ({ ...p, i }));
+  const rest = ps.filter((p) => !hasPiece(m, p)), open = allOpen.has(m.id);
+  const show = open ? ps : (rest.length ? rest : ps).slice(0, 9);
+  const more = ps.length > show.length || open ? `<button class="pz-chip ghost" data-act="pz-all">${open ? 'たたむ ▴' : `すべて（${ps.length}）▾`}</button>` : '';
+  return `<div class="pz-box pz-tray"><div class="pz-h"><b>🧩 ピースで足す</b><small>押すと下に1つ・長押しで数を変える</small>
+      <button class="lnk" data-act="pz-edit">✏️ 直す</button></div>
+    <div class="pz-chips">${show.map((p) => `<button class="pz-chip${hasPiece(m, p) ? ' used' : ''}" data-act="pz-add" data-p="${p.i}" data-long="piece" title="${esc(joinAmt(p.name, p.note))}">${esc(p.name)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</button>`).join('')}${more}
+      ${ps.length ? '' : '<span class="mn-empty">ピースがありません（「✏️ 直す」で足す）</span>'}</div></div>`;
+}
+const blankItems = (items) => items.every((it) => !String(it.name || '').trim() && !String(it.note || '').trim());
+function putSet(m, t) {
+  const before = clone(m.items), was = [m.from_kind, m.from_id], blank = blankItems(m.items);
+  m.items = (blank ? [] : m.items).concat(clone(t.items).map((it) => ({ name: it.name, note: it.note || '' })));
+  if (blank) { m.from_kind = 'template'; m.from_id = t.id; }
+  saveLater('menus', m, 0); document.activeElement?.blur?.(); renderMenus();
+  bar(`📦 ${t.name}を入れました（${t.items.length}つ）`, () => { m.items = before; [m.from_kind, m.from_id] = was; saveLater('menus', m, 0); renderMenus(); });
+}
+function putPiece(m, name) {
+  name = String(name || '').trim(); if (!name) return;
+  const before = clone(m.items);
+  m.items = (blankItems(m.items) ? [] : m.items).concat([{ name: name.slice(0, 120), note: '' }]);
+  saveLater('menus', m, 0); document.activeElement?.blur?.(); renderMenus();
+  bar(`＋ ${name} を足しました`, () => { m.items = before; saveLater('menus', m, 0); renderMenus(); });
+}
+// 長押しの小窓（ピース：数を変えて足す／セット：中身を全部見る）
+const pz = document.createElement('div');
+pz.className = 'rv-ov pz-ov'; pz.hidden = true; document.body.appendChild(pz);
+let PZ = null, pzAt = 0;   // pzAt：開いた時刻。長押しの指を離した時のタップ（小窓の外や真ん中のボタンに当たる）で閉じたり押したりしないように
+function openPiecePop(m, i) {
+  const p = pieceItems()[i]; if (!p) return;
+  PZ = { kind: 'piece', menu: m.id, i };
+  pz.innerHTML = `<div class="pz-pop glass" role="dialog"><div class="pz-pop-h"><b>${esc(p.name)}</b><button class="ib" data-act="pz-close" title="閉じる">✕</button></div>
+    <label class="pz-amt">数・時間<input id="pzAmt" value="${esc(p.note || '')}" placeholder="例：3分×5・200本（なくてもOK）" maxlength="40"></label>
+    <div class="pz-quick">${['×3', '×5', '×8', '30秒', '1分', '3分', '100本', '200本'].map((q) => `<button class="pz-q" data-act="pz-q" data-q="${q}">${q}</button>`).join('')}</div>
+    <div class="pz-pop-f"><button class="btn" data-act="pz-put">この数で足す</button><button class="btn sub" data-act="pz-keep">いつもの数にする</button></div></div>`;
+  pz.hidden = false; pzAt = Date.now();
+}
+function openSetPop(m, id) {
+  const t = setList().find((x) => x.id === id); if (!t) return;
+  PZ = { kind: 'set', menu: m && m.id, id };
+  pz.innerHTML = `<div class="pz-pop glass" role="dialog"><div class="pz-pop-h"><b>📦 ${esc(t.name)}</b><small>${t.items.length}つ</small><button class="ib" data-act="pz-close" title="閉じる">✕</button></div>
+    <ol class="pz-list">${t.items.map((it) => `<li>${esc(it.name || '（名前なし）')}${it.note ? `<small>${esc(it.note)}</small>` : ''}</li>`).join('') || '<li>（項目なし）</li>'}</ol>
+    <div class="pz-pop-f">${m ? '<button class="btn" data-act="pz-set">このセットを入れる</button>' : ''}<button class="btn sub" data-act="pz-open">✏️ 中身を直す</button></div></div>`;
+  pz.hidden = false; pzAt = Date.now();
+}
+const closePz = () => { pz.hidden = true; pz.innerHTML = ''; PZ = null; };
+pz.addEventListener('click', (e) => {
+  if (Date.now() - pzAt < 450) return;
+  if (e.target === pz) return closePz();
+  const b = e.target.closest('[data-act]'); if (!b || !PZ) return;
+  const act = b.dataset.act, m = Day.menus.find((x) => x.id === PZ.menu);
+  if (act === 'pz-close') return closePz();
+  if (act === 'pz-q') { const inp = $('pzAmt'), q = b.dataset.q; inp.value = /^×/.test(q) ? inp.value.replace(/×\d+$/, '') + q : q + (inp.value.match(/×\d+$/)?.[0] || ''); return; }
+  if (act === 'pz-put' && m) { const p = pieceItems()[PZ.i]; const amt = $('pzAmt').value; closePz(); if (p) putPiece(m, joinAmt(p.name, amt)); return; }
+  if (act === 'pz-keep') {
+    const row = ensurePieceRow(), p = row.items.filter((x) => String(x.name || '').trim())[PZ.i], amt = $('pzAmt').value.trim().slice(0, 40);
+    if (p) { p.note = amt; saveLater('templates', row, 0); toast(`「${p.name}」のいつもの数を「${amt || 'なし'}」にしました`); }
+    closePz(); renderMenus(); return;
+  }
+  if (act === 'pz-set' && m) { const t = setList().find((x) => x.id === PZ.id); closePz(); if (t) putSet(m, t); return; }
+  if (act === 'pz-open') { const t = setList().find((x) => x.id === PZ.id); closePz(); if (t) openTemplate(t); return; }
+});
+document.addEventListener('keydown', (e) => { if (!pz.hidden && e.key === 'Escape') closePz(); });
+// 長押し（0.5秒）。指を動かしたらやめる（スクロール）。長押しのあとの click は捨てる
+// 捨てるのは長押しのすぐあと（0.8秒以内）の1回だけ。次に指を置いたら必ず消す（残ると「2回押さないと反応しない」になる）
+let lpT = 0, lpFired = 0, lpAt = null;
+vMenu.addEventListener('pointerdown', (e) => {
+  lpFired = 0; clearTimeout(lpT); lpAt = null;
+  const b = e.target.closest('[data-long]'); if (!b || setEdit && b.dataset.long === 'set') return;
+  lpAt = { x: e.clientX, y: e.clientY };
+  lpT = setTimeout(() => {
+    lpFired = Date.now(); const m = menuOf(b); if (!m) return;
+    if (b.dataset.long === 'piece') openPiecePop(m, +b.dataset.p); else openSetPop(m, b.dataset.t);
+  }, 500);
+});
+vMenu.addEventListener('pointermove', (e) => { if (lpAt && Math.hypot(e.clientX - lpAt.x, e.clientY - lpAt.y) > 10) { clearTimeout(lpT); lpAt = null; } });
+['pointerup', 'pointercancel', 'pointerleave'].forEach((k) => vMenu.addEventListener(k, () => { clearTimeout(lpT); lpAt = null; }));
+vMenu.addEventListener('click', (e) => { if (lpFired && Date.now() - lpFired < 800 && e.target.closest('[data-long]')) { lpFired = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+vMenu.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-long]')) e.preventDefault(); });
+
+/* =========================================================
    練習メニューの型（左の一覧。開くと上に重ねて出す）
    ========================================================= */
 const tov = document.createElement('div');
@@ -569,21 +731,33 @@ tov.className = 'rv-ov'; tov.hidden = true; document.body.appendChild(tov);
 let TP = null;           // 開いている型（または昔の記録）
 function renderTplList() {
   const box = $('tplList'); if (!box) return;
-  box.innerHTML = Day.templates.length ? Day.templates.map((t) => `<button class="pg" data-tpl="${t.id}">📋 ${esc(t.name)}<small>${t.items.length}</small></button>`).join('')
+  box.innerHTML = setList().length ? setList().map((t) => `<button class="pg" data-tpl="${t.id}">📋 ${esc(t.name)}<small>${t.items.length}</small></button>`).join('')
     : '<div class="rv-empty">まだありません</div>';
   if (Day.view === 'menu') renderMenus();
 }
 function openTemplate(t) {
   TP = { kind: 'tpl', row: t };
   tov.hidden = false; document.body.classList.add('rv-open');
-  tov.innerHTML = `<div class="rv glass">
-    <div class="rv-head"><b>📋 練習メニューの型</b><span class="rv-save"></span><button class="ib" data-act="close" title="閉じる">✕</button></div>
+  if (isPieces(t)) {   // 🧩 ピース（12/10）：名前は変えない・消さない。右の欄は「いつもの数」
+    tov.innerHTML = `<div class="rv glass">
+    <div class="rv-head"><b>🧩 ピースを直す</b><span class="rv-save"></span><button class="ib" data-act="close" title="閉じる">✕</button></div>
     <div class="rv-body">
-      <label class="tp-name">型の名前<input data-k="name" value="${esc(t.name)}" placeholder="例：いつもの火曜" maxlength="60"></label>
-      <div class="mn-sub"><span class="mn-count">${count(t.items)}</span><span>メニューを作る時に「型から」1回押すだけで入ります</span></div>
+      <div class="mn-sub"><span class="mn-count">${count(t.items)}</span><span>押すと今日のメニューに1つ入ります。下の欄は「いつもの数」。≡ で並べかえ（前にあるほど先に出る）</span></div>
+      <div class="mn-items">${itemsHTML(t.items, { ph: 'いつもの数（例 3分×5・なくてもOK）', nph: 'ピースの名前（例：移動打ち込み）' })}</div>
+      <div class="row"><button class="btn sub" data-act="add-item">＋ ピースを足す</button></div>
+    </div>
+    <div class="rv-foot"><span></span><button class="btn" data-act="close">閉じる</button></div></div>`;
+    if (Outbox.pending('templates', t.id)) setSt('templates', t.id, '📴 端末に保存（つながったら送ります）', 'wait');
+    return;
+  }
+  tov.innerHTML = `<div class="rv glass">
+    <div class="rv-head"><b>📦 いつものセット（型）</b><span class="rv-save"></span><button class="ib" data-act="close" title="閉じる">✕</button></div>
+    <div class="rv-body">
+      <label class="tp-name">セットの名前<input data-k="name" value="${esc(t.name)}" placeholder="例：いつもの火曜" maxlength="60"></label>
+      <div class="mn-sub"><span class="mn-count">${count(t.items)}</span><span>メニューの「📦 セットで入れる」で、1回押すだけで丸ごと入ります</span></div>
       <div class="mn-items">${itemsHTML(t.items)}</div>
       <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button></div>
-      <div class="row"><button class="lnk del" data-act="del-tpl">この型を消す</button></div>
+      <div class="row"><button class="lnk del" data-act="del-tpl">このセットを消す</button></div>
     </div>
     <div class="rv-foot"><button class="btn sub" data-act="use-tpl">${Day.date ? dlabel(Day.date) + ' に使う' : 'この日に使う'}</button><button class="btn" data-act="close">閉じる</button></div></div>`;
   if (Outbox.pending('templates', t.id)) setSt('templates', t.id, '📴 端末に保存（つながったら送ります）', 'wait');
@@ -596,7 +770,7 @@ function saveAsTemplate(m) {
   Day.templates.push(t); renderTplList(); saveLater('templates', t, 0);
   openTemplate(t);
   setTimeout(() => { const i = tov.querySelector('[data-k=name]'); if (i) { i.focus(); i.select(); } }, 30);
-  toast('型として保存しました。名前を変えられます');
+  toast('セットとして保存しました。名前を変えられます');
 }
 tov.addEventListener('input', (e) => {
   if (!TP || TP.kind !== 'tpl') return;
@@ -613,13 +787,18 @@ tov.addEventListener('click', (e) => {
   if (act === 'close') return closeOv();
   if (TP.kind === 'arc') return arcAct(act);
   const t = TP.row;
-  if (act === 'del-tpl') {
+  if (act === 'del-tpl' && !isPieces(t)) {
     if (!sure(b, '本当に消す？（もう一度押す）')) return;
+    setEdit = false;
     Day.templates = Day.templates.filter((x) => x !== t); clearTimeout(timers.get('templates/' + t.id)?.[0]); timers.delete('templates/' + t.id);
-    Outbox.del('templates', t.id); closeOv(); renderTplList(); toast('型を消しました'); return;
+    Outbox.del('templates', t.id); closeOv(); renderTplList(); toast('セットを消しました'); return;
   }
-  if (act === 'use-tpl') { closeOv(); show('menu'); addMenu(newMenu(Day.date, { items: t.items, from_kind: 'template', from_id: t.id })); toast(`「${t.name}」を${dlabel(Day.date)}のメニューに入れました`); return; }
-  if (!itemAct(t.items, act, +(b.closest('.mi')?.dataset.i ?? -1))) return;
+  if (act === 'use-tpl' && !isPieces(t)) { closeOv(); show('menu'); addMenu(newMenu(Day.date, { items: t.items, from_kind: 'template', from_id: t.id })); toast(`「${t.name}」を${dlabel(Day.date)}のメニューに入れました`); return; }
+  const ri = +(b.closest('.mi')?.dataset.i ?? -1), gone = act === 'rm' ? t.items[ri] : null, before = gone ? clone(t.items) : null;
+  if (!itemAct(t.items, act, ri)) return;
+  if (gone) bar(`「${String(gone.name || '').trim() || '名前なし'}」を外しました`, () => {   // 外したら下に「戻す」（12/10）
+    t.items = before; saveLater('templates', t, 0); renderTplList(); if (TP && TP.row === t) openTemplate(t);
+  });
   saveLater('templates', t); renderTplList();
   const sc = tov.querySelector('.rv-body').scrollTop; openTemplate(t); tov.querySelector('.rv-body').scrollTop = sc;
   if (act === 'add-item') tov.querySelector('.mi:last-child .nm')?.focus();
@@ -632,7 +811,7 @@ dragSort(tov, (row, from, to) => {   // 練習メニューの型の項目も同�
 $('tplList').addEventListener('click', (e) => { const b = e.target.closest('[data-tpl]'); if (!b) return; closeSide(); const t = Day.templates.find((x) => x.id === b.dataset.tpl); if (t) openTemplate(t); });
 $('tplNew').addEventListener('click', () => {
   closeSide();
-  const now = isoNow(), t = { id: tplId(), name: '新しい型', items: [{ name: '', note: '' }], sort: Day.templates.length, created_at: now, updated_at: now };
+  const now = isoNow(), t = { id: tplId(), name: '新しいセット', items: [{ name: '', note: '' }], sort: Day.templates.length, created_at: now, updated_at: now };
   Day.templates.push(t); renderTplList(); saveLater('templates', t, 0); openTemplate(t);
   setTimeout(() => { const i = tov.querySelector('[data-k=name]'); if (i) { i.focus(); i.select(); } }, 30);
 });

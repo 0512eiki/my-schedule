@@ -294,6 +294,36 @@ body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cu
 .tpl-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .tpl-chip{border:1px solid var(--line2);background:rgba(255,255,255,.78);border-radius:999px;min-height:40px;padding:6px 14px;font-size:14px;text-align:left}
 .tpl-chip small{color:var(--faint);font-size:11px;margin-left:4px}
+/* 📦 セット・🧩 ピース（12/10 本人：見本 C×X） */
+.pz-box{margin:8px 0 4px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.45);border:1px solid var(--line)}
+.pz-h{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;font-size:14px}
+.pz-h small{color:var(--faint);font-size:11.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-h .lnk{font-size:13px;white-space:nowrap;padding:4px 2px}
+.pz-row,.pz-chips{display:flex;flex-wrap:wrap;gap:7px}
+.pz-set,.pz-chip{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;max-width:100%}
+.pz-set{min-height:44px;border:1px solid var(--line2);background:rgba(255,255,255,.88);border-radius:12px;padding:5px 13px;text-align:left;display:flex;flex-direction:column;justify-content:center;min-width:96px;max-width:240px}
+.pz-set b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-set small{font-size:11px;color:var(--faint);white-space:nowrap}
+.pz-set.today{background:var(--grad);border-color:transparent;color:#fff}.pz-set.today small{color:rgba(255,255,255,.85)}
+.pz-set.edit{border-style:dashed}
+.pz-set.ghost{border-style:dashed;background:transparent;color:var(--faint)}
+.pz-chip{min-height:44px;border:1px solid var(--line2);background:rgba(255,255,255,.88);border-radius:999px;padding:0 14px;font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-chip small{font-weight:500;font-size:11.5px;color:var(--faint)}
+.pz-chip.used{opacity:.5}
+.pz-chip.ghost{border-style:dashed;background:transparent;color:var(--faint);font-weight:500}
+.pz-ov{display:grid;place-items:center;z-index:70}.pz-ov>.pz-pop{justify-self:center;align-self:center}
+.pz-pop{width:min(380px,calc(100vw - 24px));border-radius:18px;padding:14px;background:rgba(255,255,255,.97);box-shadow:var(--shadow)}
+.pz-pop-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pz-pop-h b{font-size:16px;flex:1;word-break:break-word}
+.pz-pop-h small{color:var(--faint)}
+.pz-amt{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--faint)}
+.pz-amt input{height:44px;border-radius:10px;border:1px solid var(--line2);padding:0 12px;font-size:17px;color:var(--text)}
+.pz-quick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.pz-q{min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.9);font-size:14px}
+.pz-list{margin:0 0 14px 1.3em;padding:0;font-size:14.5px;line-height:1.7;max-height:50vh;overflow:auto;word-break:break-word}
+.pz-list small{color:var(--faint);margin-left:6px}
+.pz-pop-f{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){ .pz-chips,.pz-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px} .pz-chips::-webkit-scrollbar,.pz-row::-webkit-scrollbar{display:none} .pz-set,.pz-chip{flex:none} }
 .tpl-chip.blank{background:var(--grad);color:#fff;border-color:transparent;font-weight:700}
 .mn-help{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--dim)}
 .mn-help .lnk{font-size:13px}
@@ -495,9 +525,9 @@ details.fold>summary .fold-n{margin-left:auto;font-size:10.5px}
     <button class="pg" id="rvImport">📥 貼り付けて取り込む</button>
     <div id="rvList"></div>
     </details>
-    <details class="fold" data-fold="tpl"><summary>練習メニューの型</summary>
+    <details class="fold" data-fold="tpl"><summary>📦 いつものセット（練習メニューの型）</summary>
     <div id="tplList"></div>
-    <button class="pg" id="tplNew">＋ 型を作る</button>
+    <button class="pg" id="tplNew">＋ セットを作る</button>
     </details>
     <details class="fold" data-fold="arc"><summary>昔の記録（Notion から）</summary>
     <div id="arcList"></div>
