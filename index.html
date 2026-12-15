@@ -33,19 +33,19 @@
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
   --f-num:"DM Mono",ui-monospace,Menlo,monospace;
   --r:14px;
-  --t-practice:#0f7f8c; --t-match:#c0601a; --t-ref:#4a5a78; --t-sem:#7a4bb0; --t-exam:#8a5a2b; --t-travel:#2f6f3e; --t-other:#5d6578;
+  --t-practice:#0e8f84; --t-match:#e8641b; --t-ref:#4a5a78; --t-sem:#c2337a; --t-exam:#8a5a2b; --t-travel:#2f6f3e; --t-other:#5d6578;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0e1220; --card:#161b2b; --ink:#e7eaf3; --muted:#9aa3ba; --line:#283049; --soft:#1e2436;
   --accent:#9aa8ff; --accent-soft:#252c4d;
   --paid:#52c58f; --paid-soft:#173527; --due:#ff8378; --due-soft:#3a1d1c; --plan:#e2c065; --plan-soft:#352c14;
-  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#c4a0f0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2;
+  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#f08cc0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e1220; --card:#161b2b; --ink:#e7eaf3; --muted:#9aa3ba; --line:#283049; --soft:#1e2436;
   --accent:#9aa8ff; --accent-soft:#252c4d;
   --paid:#52c58f; --paid-soft:#173527; --due:#ff8378; --due-soft:#3a1d1c; --plan:#e2c065; --plan-soft:#352c14;
-  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#c4a0f0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2;
+  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#f08cc0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2;
   color-scheme:dark}
 *{box-sizing:border-box}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -144,6 +144,75 @@ h3{font-family:var(--f-display);font-size:22px;margin:0;text-wrap:balance}
 .m{display:inline-block;width:10px;height:10px;border-radius:3px}
 .m.paid{background:var(--paid)} .m.due{background:var(--due)} .m.ticket{background:var(--accent)} .m.plan{box-shadow:inset 0 0 0 1.5px var(--plan)} .m.off{background:var(--line)}
 @media (min-width:700px){.cal .d{min-height:84px;padding:4px}.ev{font-size:11px;padding:1px 4px}.ev .t{display:inline}}
+/* 12/15 色の月（本人が選んだ ②）：上に色の箱（次の予定・今日・大会）、下に月の表。種類で色を分ける */
+.bd{--les:#6b4fd8;--yel:#ffd84d;--tou:#e8641b;--nowc:#e5303a;display:grid;gap:10px;grid-template-columns:minmax(0,200px) minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"next today tour" "month month month"}
+.bd-box{border-radius:14px;border:3px solid;padding:8px 12px;min-width:0;overflow:hidden;background:var(--card)}
+.bd-box h4{margin:0 0 4px;font-size:15px;font-weight:800;display:flex;align-items:baseline;gap:6px}
+.bd-box h4 small{font-size:12px;color:var(--muted);font-weight:600}
+.bd-next{grid-area:next;border-color:var(--les);background:var(--les);color:#fff;text-align:left;font:inherit;cursor:pointer}
+.bd-next .lab{font-size:12px;font-weight:700;opacity:.9}
+.bd-next .who{font-size:clamp(20px,2.6vw,28px);font-weight:900;line-height:1.15;word-break:break-all}
+.bd-next .sub{font-size:13px;font-weight:700;opacity:.92}
+.bd-next .cd{display:inline-block;margin-top:6px;background:var(--yel);color:#24294f;font-weight:900;font-size:17px;border-radius:10px;padding:2px 10px}
+.bd-today{grid-area:today;border-color:var(--yel);background:color-mix(in srgb,var(--yel) 12%,var(--card))}
+.bd-tour{grid-area:tour;border-color:var(--tou);background:color-mix(in srgb,var(--tou) 6%,var(--card))}
+.bd-row{display:flex;gap:8px;align-items:stretch;padding:3px 0;border:0;border-top:1px dashed var(--line);background:none;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.bd-row:first-of-type{border-top:0}
+.bd-row .t{width:44px;font-weight:800;font-size:13px;flex:none}
+.bd-row .k{width:5px;border-radius:3px;flex:none}
+.bd-row .w{font-weight:800;font-size:14px;line-height:1.25;min-width:0}
+.bd-row .w small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.bd-row.done{opacity:.45}
+.bd-row.cx .w{color:var(--muted);text-decoration:line-through}
+.bd-now{display:flex;align-items:center;gap:6px;color:var(--nowc);font-weight:800;font-size:12px;margin:1px 0}
+.bd-now::after{content:"";flex:1;height:3px;background:var(--nowc);border-radius:2px}
+.bd-nextline{display:none;font-weight:800;font-size:13px;margin-bottom:4px}
+.bd-tlist{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+.bd-tr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;border:0;border-top:1px dashed color-mix(in srgb,var(--tou) 25%,transparent);background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
+.bd-tlist .bd-tr:nth-child(-n+2){border-top:0}
+.bd-tr .dt{background:var(--c);color:#fff;border-radius:8px;text-align:center;font-weight:800;font-size:13px;line-height:1.1;padding:3px 0}
+.bd-tr .dt small{display:block;font-size:10px;font-weight:700}
+.bd-tr.tent .dt{background:var(--card);color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.bd-tr .nm{font-weight:800;font-size:13px;line-height:1.2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bd-tr .nm small{display:block;font-weight:500;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.bd-tr .left{font-size:11px;font-weight:800;color:var(--tou);white-space:nowrap}
+.bd-tr.soon{background:color-mix(in srgb,var(--tou) 14%,transparent);border-radius:9px;padding:3px 5px}
+.bd-month{grid-area:month;background:var(--card);border-radius:14px;border:2px solid var(--line);display:grid;grid-template-rows:26px repeat(var(--rows),minmax(0,1fr));grid-template-columns:repeat(7,minmax(0,1fr));overflow:hidden;min-height:360px}
+.bd-dow{text-align:center;font-weight:800;font-size:12px;line-height:26px;color:#fff;background:#5a5f84}
+.bd-dow.sun{background:#d0464c}.bd-dow.sat{background:#3b67c4}
+.bd-c{border:0;border-top:1px solid var(--line);border-left:1px solid var(--line);padding:2px 0;display:flex;flex-direction:column;gap:2px;min-width:0;min-height:0;overflow:hidden;background:var(--card);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.bd-c:nth-child(7n+1){border-left:0}
+.bd-c .n{font-weight:800;font-size:13px;padding:0 6px;display:flex;align-items:center;gap:4px;line-height:17px;flex:none}
+.bd-c.sun .n{color:#d0464c}.bd-c.sat .n{color:#3b67c4}
+.bd-c.out{background:var(--soft)}.bd-c.out .n{opacity:.4}
+.bd-c.past>:not(.n){opacity:.5}
+.bd-c.today{background:color-mix(in srgb,var(--yel) 30%,var(--card));box-shadow:inset 0 0 0 3px var(--yel)}
+.bd-c.today .n b{background:#24294f;color:var(--yel);border-radius:999px;padding:0 7px}
+.bd-chip{margin:0 4px;border-radius:5px;padding:0 5px;font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:var(--c);line-height:16px;flex:none}
+.bd-chip i{font-style:normal;font-weight:600;opacity:.9;margin-right:3px}
+.bd-chip.more{background:none;color:var(--muted)}
+.bd-x{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 30%,var(--card)) 0 6px,color-mix(in srgb,var(--muted) 12%,var(--card)) 6px 12px)!important;color:var(--muted)!important;text-decoration:line-through}
+.bd-unrec{background:var(--card)!important;color:var(--c)!important;box-shadow:inset 0 0 0 1.5px var(--c)}
+.bd-pm{display:inline-block;font-size:9px;font-weight:900;line-height:13px;border-radius:4px;padding:0 3px;margin-left:3px;vertical-align:1px;background:#fff;color:var(--les)}
+.bd-pm.due{background:#e5303a;color:#fff}
+.bd-pm.ok{background:none;color:#fff;padding:0}
+.bd-bar{height:18px;line-height:18px;font-size:11px;font-weight:800;color:#fff;background:var(--c);padding:0 6px;white-space:nowrap;overflow:hidden;margin:0 4px;border-radius:5px;flex:none}
+.bd-bar.st{margin-right:-1px;border-radius:5px 0 0 5px}.bd-bar.mid{margin:0 -1px;border-radius:0;color:transparent}.bd-bar.en{margin-left:-1px;border-radius:0 5px 5px 0}
+.bd-bar.st.en{border-radius:5px;margin:0 4px}
+.bd-leg{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.bd-leg .lg{display:inline-flex;align-items:center;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;color:#fff;background:var(--c);white-space:nowrap}
+@media (min-width:700px){.bd-box{max-height:158px}.bd-today{overflow-y:auto}.bd-row .w small{display:inline;margin-left:8px}.bd-tlist.one .bd-tr{padding:2px 0}.bd-tlist.one .dt{display:flex;gap:2px;justify-content:center;align-items:baseline;padding:2px 0;font-size:12px}.bd-tlist.one .dt small{display:inline;font-size:10px}.bd-tlist.one .bd-tr{grid-template-columns:86px minmax(0,1fr) auto}.bd-tlist.one .nm small{display:inline;margin-left:6px}.bd-tlist.one{grid-template-columns:1fr}.bd-tlist.one .bd-tr:nth-child(2){border-top:1px dashed color-mix(in srgb,var(--tou) 25%,transparent)}}
+@media (min-width:900px){main:has(.bd) section.card>.vbar:first-child{padding-right:46px}main:has(.bd) header.top{display:none}main:has(.bd){padding-block:14px 12px}main:has(.bd) section.card{padding:10px 14px}}
+@media (min-width:700px) and (max-width:899px){.bd{grid-template-columns:minmax(0,220px) minmax(0,1fr);grid-template-areas:"next today" "tour tour" "month month"}}
+@media (max-width:699px){
+  .bd{grid-template-columns:minmax(0,1fr);grid-template-areas:"today" "month" "tour"}
+  .bd-next{display:none}.bd-nextline{display:block}
+  .bd-tlist{grid-template-columns:1fr}.bd-tlist .bd-tr:nth-child(2){border-top:1px dashed color-mix(in srgb,var(--tou) 25%,transparent)}
+  .bd-month{min-height:0;grid-template-rows:24px repeat(var(--rows),62px)}
+  .bd-chip,.bd-bar{font-size:0!important;height:6px;padding:0;margin:0 3px;border-radius:3px}.bd-chip.more{display:none}
+  .bd-bar{height:7px}.bd-bar.st{margin-right:-1px}.bd-bar.mid{margin:0 -1px}.bd-bar.en{margin-left:-1px}
+  .bd-c .n{font-size:12px;padding:0 4px}.bd-c .tl{display:none}.bd-chip .bd-pm,.bd-chip i{display:none}
+}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
 .legend span{display:flex;align-items:center;gap:5px}
 
@@ -638,7 +707,8 @@ const packValue=p=>p&&!p.prior?Math.round(p.price/p.count*100)/100:0;
 const packBalance=()=>S.packages.filter(p=>p.paid&&!p.prior).reduce((a,p)=>a+Math.max(0,left(p))*p.price/p.count,0);
 
 /* ---------- 画面の状態 ---------- */
-const UI={view:innerWidth<700?'3day':'week',anchor:today(),filter:'all',hfilter:'all',tgScroll:null,tab:'home',cal:today().slice(0,7),day:today(),sid:null,scal:today().slice(0,7),sday:null,month:today().slice(0,7),showDone:false};
+const VIEWS=['board','day','3day','week','month'];
+const UI={view:(()=>{try{const v=localStorage.getItem('my-schedule-calview');if(VIEWS.includes(v))return v}catch(e){}return 'board'})(),anchor:today(),filter:'all',hfilter:'all',tgScroll:null,tab:'home',cal:today().slice(0,7),day:today(),sid:null,scal:today().slice(0,7),sday:null,month:today().slice(0,7),showDone:false};
 const ICON={
   home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -665,6 +735,7 @@ function render(){
   g('main').innerHTML=`<header class="top ${xh?'withx':''}">${brand()}<button class="gear" data-act="settings">${L('設定','Settings')}</button></header>${tzb}${xh?`<button class="xhome" data-act="goHome" aria-label="${L('ホームに戻る','Back to Home')}">✕</button>`:''}<div class="sync" id="sync"></div>${v}`;
   if(UI.slide){const el=document.querySelector(`[data-swipe="${UI.slide.k}"]`);if(el)el.classList.add(UI.slide.d>0?'slide-l':'slide-r');UI.slide=null}
   updSync();
+  fitBoard();
   const tg=g('tgb');
   if(tg){if(UI.tgScroll==null){const st=viewDays().flatMap(d=>itemsOn(d).filter(i=>!i.allDay).map(i=>i.start));UI.tgScroll=Math.max(0,((st.length?Math.min(...st):8*60)-30)*HOUR/60)}
     tg.scrollTop=UI.tgScroll;tg.addEventListener('scroll',()=>UI.tgScroll=tg.scrollTop,{passive:true})}
@@ -785,6 +856,87 @@ function legend(withEvents){
   return `<div class="legend"><span><i class="m paid"></i>${L('支払い済み','Paid')}</span><span><i class="m due"></i>${L('未払い','Unpaid')}</span><span><i class="m ticket"></i>${L('回数券','Pack')}</span><span><i class="m plan"></i>${L('レッスン予定','Scheduled lesson')}</span><span><i class="m off"></i>${L('キャンセル','Cancelled')}</span>${withEvents&&UI.filter!=='lesson'?EVT.map(([k])=>`<span><i class="m evt" style="--c:${evtColor(k)}"></i>${evtName(k)}</span>`).join(''):''}</div>`;
 }
 
+/* 12/15 色の月（本人が選んだ ②）。色は種類で分け、お金の状態は小さな印で残す */
+const BD_COL={lesson:'#6b4fd8',practice:'#0e8f84',match:'#e8641b',seminar:'#c2337a',referee:'#4a5a78',exam:'#8a5a2b',travel:'#2f6f3e',other:'#5d6578'};
+const bdCol=it=>it.kind==='lesson'?BD_COL.lesson:(BD_COL[it.o.type]||BD_COL.other);
+const isRest=e=>/^\s*[（(]\s*(休み|休|off|cancel)/i.test(e.title||'');
+// その日の予定（キャンセルしたレッスンも灰色のしまで出す）
+function bdItems(d){
+  const its=itemsOn(d);
+  if(UI.filter!=='event')dedupe(sortL(S.lessons.filter(l=>l.date===d&&group(l).every(x=>x.status==='cancelled')))).forEach(l=>its.push({kind:'lesson',o:l,allDay:false,start:toMin(l.time),end:toMin(l.time)+l.dur,label:shortName(names(group(l))),cx:true}));
+  its.forEach(it=>{if(it.kind==='event'&&isRest(it.o))it.cx=true});
+  return its.sort((a,b)=>a.start-b.start);
+}
+// お金の印：未払い＝赤い札・回数券＝「券」・支払い済み＝✓・記録まだ＝点線のわく
+function bdPay(it,long){
+  if(it.kind!=='lesson'||it.cx)return '';
+  const st=stateOf(it.o), l=it.o;
+  if(st==='due')return `<span class="bd-pm due">${long?L('未払い','Unpaid'):L('未','$')}</span>`;
+  if(l.pay.mode==='ticket')return `<span class="bd-pm">${long?L('回数券','Pack'):L('券','P')}</span>`;
+  if(st==='paid'||(l.pay.mode==='per'&&l.pay.paid))return `<span class="bd-pm ok">✓</span>`;
+  return '';
+}
+const bdUnrec=(it,d)=>it.kind==='lesson'&&!it.cx&&it.o.status==='planned'&&d<today();
+const bdLabel=it=>it.kind==='lesson'?it.label+(it.o.gid?L(' (ペア)',' (pair)'):''):it.label;
+const bdAct=it=>`data-act="${it.kind==='lesson'?'openLesson':'openEvent'}" data-id="${it.o.id}"`;
+const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
+function bdLeft(mins){if(mins<60)return L(`あと ${mins}分`,`in ${mins} min`);const h=Math.floor(mins/60),m=mins%60;return L(`あと ${h}時間${m?m+'分':''}`,`in ${h}h${m?' '+m+'m':''}`)}
+// 次の予定（今日のこれから→明日以降。終日とキャンセルはのぞく）
+function bdNext(){
+  const t=today(), nm=nowMin();
+  for(let i=0;i<60;i++){const d=addDays(t,i);
+    const it=bdItems(d).find(x=>!x.allDay&&!x.cx&&(i>0||x.start>nm));
+    if(it)return {it,d,i,left:i===0?bdLeft(it.start-nm):i===1?L(`明日 ${fromMin(it.start)}`,`Tomorrow ${fromMin(it.start)}`):L(`${i}日後`,`in ${i} days`)};
+  }
+  return null;
+}
+function bdMonth(){
+  const [y,m]=UI.cal.split('-').map(Number), t=today();
+  const first=new Date(y,m-1,1), start=ymd(new Date(y,m-1,1-first.getDay()));
+  let h=L(DOW,DOW_EN).map((d,i)=>`<div class="bd-dow ${i==0?'sun':i==6?'sat':''}">${d}</div>`).join(''), rows=0;
+  for(let i=0;i<42;i++){const d=addDays(start,i), x=parse(d), g0=x.getDay();
+    if(i%7===0){if(i>=28&&x.getMonth()!==m-1)break;rows++}
+    const out=x.getMonth()!==m-1, its=bdItems(d);
+    // 何日か続く大会は、ますをまたぐ1本の帯（週の始まりと最初の日だけ名前）
+    const bars=its.filter(i=>i.allDay).map(i=>{const e=i.o, s=d===e.date||g0===0, en=!e.edate||d===e.edate||g0===6;
+      return `<div class="bd-bar ${s?'st':'mid'} ${en?'en':''} ${i.cx?'bd-x':''}" style="--c:${bdCol(i)}">${s?esc(i.label):'&nbsp;'}</div>`}).join('');
+    const chips=its.filter(i=>!i.allDay).map(i=>`<div class="bd-chip ${i.cx?'bd-x':''} ${bdUnrec(i,d)?'bd-unrec':''}" style="--c:${bdCol(i)}"><i>${fromMin(i.start).replace(/:00$/,'')}</i>${esc(i.kind==='event'&&i.o.type==='practice'&&!i.cx?L('練習','Practice'):bdLabel(i))}${bdPay(i)}</div>`).join('');
+    h+=`<button class="bd-c ${out?'out':''} ${g0===0?'sun':g0===6?'sat':''} ${d===t?'today':''} ${d<t&&!out?'past':''}" data-act="bday" data-v="${d}" aria-label="${dl(d)} ${its.length}"><span class="n"><b>${x.getDate()}</b>${d===t?`<span class="tl" style="font-size:11px">${L('今日','Today')}</span>`:''}</span>${bars}${chips}</button>`;
+  }
+  return `<div class="bd-month" id="bdm" data-swipe="cal" style="--rows:${rows}">${h}</div>`;
+}
+function boardView(){
+  const t=today(), nm=nowMin(), nx=bdNext();
+  const nextBox=nx?`<button class="bd-box bd-next" ${bdAct(nx.it)}><div class="lab">⏰ ${L('次の予定','Up next')}${nx.i?` ・ ${dl(nx.d)}`:''}</div><div class="who">${fromMin(nx.it.start)} ${esc(bdLabel(nx.it))}</div><div class="sub">${nx.it.kind==='lesson'?L('レッスン','Lesson'):esc(evtName(nx.it.o.type))}${bdPay(nx.it,true).replace(/<[^>]+>/g,'')?' ・ '+bdPay(nx.it,true).replace(/<[^>]+>/g,''):''}</div><span class="cd">${nx.left}</span></button>`
+    :`<div class="bd-box bd-next"><div class="lab">⏰ ${L('次の予定','Up next')}</div><div class="sub" style="margin-top:6px">${L('しばらく予定はありません','Nothing coming up')}</div></div>`;
+  const tod=bdItems(t);let rows='',put=false;
+  tod.forEach(it=>{
+    if(!put&&!it.allDay&&it.start>nm){rows+=`<div class="bd-now">${L('いま','Now')} ${fromMin(nm)}${nx&&nx.i===0?` ・ ${L('次まで','next')} ${nx.left}`:''}</div>`;put=true}
+    const done=!it.allDay&&it.end<=nm;
+    rows+=`<button class="bd-row ${done?'done':''} ${it.cx?'cx':''}" ${bdAct(it)}><div class="t">${it.allDay?L('終日','All day'):fromMin(it.start)}</div><div class="k ${it.cx?'bd-x':''}" style="background:${bdCol(it)}"></div><div class="w">${esc(bdLabel(it))}${bdPay(it,true).replace('bd-pm ok','bd-pm ok" style="color:var(--paid)')}<small>${it.allDay?esc(evtName(it.o.type)):`〜${fromMin(it.end)} ・ ${it.kind==='lesson'?(it.cx?cxWord(it.o):L('レッスン','Lesson')):esc(evtName(it.o.type))}`}</small></div></button>`});
+  if(!put&&tod.length)rows+=`<div class="bd-now">${L('いま','Now')} ${fromMin(nm)}</div>`;
+  const todayBox=`<div class="bd-box bd-today"><h4>⭐ ${L('今日','Today')} <small>${dl(t)}</small></h4>${nx?`<div class="bd-nextline">⏰ ${L('次は','Next:')} ${nx.i?dl(nx.d)+' ':''}${fromMin(nx.it.start)} ${esc(bdLabel(nx.it))}（${nx.left}）</div>`:''}${rows||`<div class="empty">${L('今日の予定はありません。','Nothing scheduled today.')}</div>`}</div>`;
+  const tours=S.events.filter(e=>['match','seminar','exam'].includes(e.type)&&(e.edate||e.date)>=t&&!e.deadline).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,innerWidth<700?5:6);
+  const tourBox=`<div class="bd-box bd-tour"><h4>🏆 ${L('大会・講習','Tournaments & clinics')} <small>${L('あと何日','days to go')}</small></h4>${tours.length?`<div class="bd-tlist">${tours.map(e=>{const n=Math.max(0,dayDiff(t,e.date)), c=BD_COL[e.type];
+    return `<button class="bd-tr ${/仮|TBD|tentative/i.test(e.title)?'tent':''} ${n<=10?'soon':''}" style="--c:${c}" data-act="openEvent" data-id="${e.id}"><div class="dt">${md(e.date)}<small>${e.edate?'〜'+md(e.edate):dow(e.date)}</small></div><div class="nm">${esc(e.title)}<small>${esc(e.place||evtName(e.type))}</small></div><div class="left">${n?L(`あと${n}日`,`${n}d`):L('今日','Today')}</div></button>`}).join('')}</div>`:`<div class="empty">${L('予定はまだありません。','Nothing yet.')}</div>`}</div>`;
+  const leg=`<div class="bd-leg"><span class="lg" style="--c:${BD_COL.lesson}">${L('レッスン','Lesson')}</span><span class="lg" style="--c:${BD_COL.practice}">${L('柔道の練習','Practice')}</span><span class="lg" style="--c:${BD_COL.match}">${L('大会','Tournament')}</span><span class="lg" style="--c:${BD_COL.seminar}">${L('講習','Clinic')}</span><span class="lg bd-x" style="--c:#999">${L('キャンセル','Cancelled')}</span><span>${L('お金：','Pay: ')}<span class="bd-pm due">${L('未','$')}</span> ${L('未払い','unpaid')} ・ <span class="bd-pm" style="box-shadow:inset 0 0 0 1px var(--line)">${L('券','P')}</span> ${L('回数券','pack')} ・ ✓ ${L('支払い済み','paid')} ・ ${L('点線のわく＝記録がまだ','outlined = not logged yet')}</span></div>`;
+  return `<div class="bd">${nextBox}${todayBox}${tourBox}${bdMonth()}${leg}</div>`;
+}
+// 月の表を画面の残りの高さに合わせ、入りきらない日は「＋◯」にする
+function fitBoard(){
+  const m=g('bdm');if(!m)return;
+  const tl=document.querySelector('.bd-tlist'), tb0=document.querySelector('.bd-tour');
+  if(tl&&tb0&&innerWidth>=700){tl.classList.toggle('one',tb0.clientWidth<560);const rs=[...tl.children];rs.forEach(r=>r.style.display='');while(tb0.scrollHeight>tb0.clientHeight+1&&rs.length>1)rs.pop().style.display='none'}
+  if(innerWidth>=700){const tb=g('tabbar'),res=(tb&&!tb.hidden&&getComputedStyle(tb).display!=='none'?tb.offsetHeight:0)+(innerWidth>=900?14:24)+36;
+    m.style.height=Math.max(360,innerHeight-m.getBoundingClientRect().top-scrollY*0-res)+'px';
+    const over=document.documentElement.scrollHeight-innerHeight;if(over>0)m.style.height=Math.max(360,m.offsetHeight-over)+'px'}
+  else m.style.height='';
+  m.querySelectorAll('.bd-c').forEach(c=>{const ch=[...c.querySelectorAll('.bd-chip,.bd-bar')];let hid=0;
+    while(c.scrollHeight>c.clientHeight+1&&ch.length){const el=ch.pop();el.style.display='none';hid++}
+    if(hid){const mo=document.createElement('div');mo.className='bd-chip more';mo.textContent='＋'+hid;c.appendChild(mo);
+      while(c.scrollHeight>c.clientHeight+1&&ch.length){ch.pop().style.display='none';mo.textContent='＋'+(++hid)}}});
+}
+
 /* 時間の表（日・3日・週） */
 const HOUR=48;
 function layout(items){
@@ -828,13 +980,14 @@ function rangeTitle(ds){
   return `${a.getFullYear()}年${a.getMonth()+1}月`+(ds.length>1?` ${a.getDate()}日–${a.getMonth()!==b.getMonth()?(b.getMonth()+1)+'月':''}${b.getDate()}日`:` ${a.getDate()}日(${dow(ds[0])})`);
 }
 function cal(){
-  const V=[['day',L('日','Day')],['3day',L('3日','3 days')],['week',L('週','Week')],['month',L('月','Month')]];
+  const V=[['board',L('色の月','Color')],['day',L('日','Day')],['3day',L('3日','3 days')],['week',L('週','Week')],['month',L('月','Month')]];
   let title;
-  if(UI.view==='month'){const [y,m]=UI.cal.split('-').map(Number);title=ymTitle(y,m)}else title=rangeTitle(viewDays());
+  if(UI.view==='month'||UI.view==='board'){const [y,m]=UI.cal.split('-').map(Number);title=ymTitle(y,m)}else title=rangeTitle(viewDays());
   const bar=`<div class="vbar"><button class="navb" data-act="goToday">${L('今日','Today')}</button><button class="navb" data-act="calNav" data-v="-1" aria-label="${L('前へ','Previous')}">‹</button><button class="navb" data-act="calNav" data-v="1" aria-label="${L('次へ','Next')}">›</button><h3 class="grow">${title}</h3>
     <div class="vseg">${V.map(([k,n])=>`<button data-act="view" data-v="${k}" aria-pressed="${UI.view===k}">${n}</button>`).join('')}</div></div>
     <div class="vbar">${segHtml('filter',UI.filter)}</div>`;
   const skipBtn=d=>skippable(d).length?`<button class="btn sm danger" data-act="skipDay" data-v="${d}">${L('この日の予定をまとめて消す','Clear this day')}</button>`:'';
+  if(UI.view==='board')return `<section class="card">${bar.replace(/<\/div>\s*<div class="vbar">/,'')}${boardView()}</section>`;
   if(UI.view!=='month')return `<section class="card">${bar}${UI.view==='day'&&skippable(viewDays()[0]).length?`<div class="vbar" style="justify-content:flex-end">${skipBtn(viewDays()[0])}</div>`:''}${timeGrid(viewDays())}${legend(true)}${UI.view!=='day'?`<p class="hint" style="margin:6px 0 0">${L('日にちを押すと、その日だけの表示になります（まとめて消すこともできます）。','Tap a date to open that day (you can clear the whole day there).')}</p>`:''}</section>`;
   const dlist=itemsOn(UI.day);
   return `<div class="grid2" style="grid-template-columns:${innerWidth>=900?'1.6fr 1fr':'1fr'}">
@@ -845,8 +998,8 @@ function cal(){
 }
 
 /* 日にちを押したら、その日の予定をポップアップで出す（スマホ） */
-function dayPopup(date,sid){
-  const its=sid?sortL(S.lessons.filter(l=>l.sid===sid&&l.date===date)).map(l=>lessonRow(l,false,sid)):itemsOn(date,UI.filter).map(it=>itemRow(it,false));
+function dayPopup(date,sid,withCx){
+  const its=sid?sortL(S.lessons.filter(l=>l.sid===sid&&l.date===date)).map(l=>lessonRow(l,false,sid)):(withCx?bdItems(date):itemsOn(date,UI.filter)).map(it=>itemRow(it,false));
   const clear=!sid&&skippable(date).length;
   openSheet(dl(date),`${its.length?its.join(''):`<div class="empty">${L('この日の予定はありません。','Nothing on this day.')}</div>`}
     <div class="foot"><button class="btn block" data-act="newEvent" data-date="${date}" ${sid?`data-sid="${sid}"`:''}>${L('＋ この日に予定を追加','＋ Add event on this day')}</button>${clear?`<button class="btn block danger" data-act="skipDay" data-v="${date}">${L('この日の予定をまとめて消す','Clear this day')}</button>`:''}</div>`);
@@ -1755,10 +1908,11 @@ document.addEventListener('click',e=>{
     case 'skipDay':skipDayForm(v);break;
     case 'skipSave':skipSave();break;
     case 'scopePick':{g('scope-ask')?.remove();const cb=F.scopeCb;F.scopeCb=null;if(v!=='cancel'&&cb)cb(v);break}
-    case 'view':UI.tgScroll=null;if(v==='month'){UI.cal=UI.anchor.slice(0,7);UI.day=UI.anchor}else if(UI.view==='month')UI.anchor=UI.day;UI.view=v;render();break;
+    case 'view':{UI.tgScroll=null;const mo=x=>x==='month'||x==='board';if(mo(v)&&!mo(UI.view)){UI.cal=UI.anchor.slice(0,7);UI.day=UI.anchor}else if(!mo(v)&&mo(UI.view))UI.anchor=UI.day;UI.view=v;try{localStorage.setItem('my-schedule-calview',v)}catch(e){}render();break}
+    case 'bday':UI.day=v;UI.anchor=v;dayPopup(v,null,true);break;
     case 'filter':UI.filter=v;render();break;
     case 'goToday':UI.anchor=today();UI.day=today();UI.cal=today().slice(0,7);UI.tgScroll=null;render();break;
-    case 'calNav':UI.tgScroll=null;if(UI.view==='month')UI.cal=monthShift(UI.cal,+v);else UI.anchor=addDays(UI.anchor,+v*{day:1,'3day':3,week:7}[UI.view]);render();break;
+    case 'calNav':UI.tgScroll=null;if(UI.view==='month'||UI.view==='board')UI.cal=monthShift(UI.cal,+v);else UI.anchor=addDays(UI.anchor,+v*{day:1,'3day':3,week:7}[UI.view]);render();break;
     case 'gotoDay':UI.anchor=v;UI.view='day';render();break;
     case 'slot':{const r=b.getBoundingClientRect();const mins=Math.floor((e.clientY-r.top)/HOUR*60/15)*15;eventForm({date:v,time:fromMin(mins)});break}
     case 'saveSettings':S.settings={...S.settings,solo30:+g('st-solo').value||50,pair60:+g('st-pair').value||100,};run(()=>{save();closeSheet();render()},L('料金を保存しました','Rates saved'),L(`30分 ${money(S.settings.solo30)}・ペア1時間 ${money(S.settings.pair60)}`,`${money(S.settings.solo30)}/30 min · pair ${money(S.settings.pair60)}/hour`));break;
@@ -1909,9 +2063,10 @@ document.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[
   if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5)return;
   const d=dx<0?1:-1;UI.slide={k,d};
   if(k==='scal'){UI.scal=monthShift(UI.scal,d);UI.sday=null}
-  else{UI.tgScroll=null;if(UI.view==='month')UI.cal=monthShift(UI.cal,d);else UI.anchor=addDays(UI.anchor,d*{day:1,'3day':3,week:7}[UI.view])}
+  else{UI.tgScroll=null;if(UI.view==='month'||UI.view==='board')UI.cal=monthShift(UI.cal,d);else UI.anchor=addDays(UI.anchor,d*{day:1,'3day':3,week:7}[UI.view])}
   render();
 },{passive:true});
+setInterval(()=>{if(SESSION&&LOADED&&UI.tab==='cal'&&UI.view==='board'&&!sheetOpen()&&document.visibilityState==='visible'){const y=scrollY;render();scrollTo(0,y)}},60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(UI.tab==='cal'&&!sheetOpen())render()},200)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 start();
