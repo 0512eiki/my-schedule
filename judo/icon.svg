@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0d0d12"/>
+<text x="256" y="182" text-anchor="middle" font-family="Hiragino Sans,Hiragino Kaku Gothic ProN,sans-serif" font-size="132" font-weight="800" fill="#bfaef5" letter-spacing="4">柔道</text>
+<rect x="0" y="262" width="512" height="88" fill="#2f6bff"/><rect x="0" y="262" width="512" height="10" fill="#5b8bff"/>
+<path d="M232 326 L178 462 L226 472 L262 354 Z" fill="#2f6bff"/><path d="M280 326 L334 462 L286 472 L250 354 Z" fill="#2554d6"/>
+<rect x="198" y="242" width="116" height="128" rx="26" fill="#3d76ff" stroke="#0d0d12" stroke-width="8"/>
+<rect x="237" y="242" width="38" height="128" fill="#2a5ae6"/>
+</svg>
