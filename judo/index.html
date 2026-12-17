@@ -251,6 +251,10 @@ ul.pts li.next::before{content:"➡ 次へ ";font-size:12.5px;background:var(--l
 
 /* 🔍 ふりかえる */
 .lseg{display:flex;justify-content:flex-start;margin:2px 2px 12px}
+.mseg{display:flex;overflow-x:auto;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mseg::-webkit-scrollbar{display:none}.mseg button{flex:none;white-space:nowrap}
+#msh{height:0}
+@media (max-width:899px){.mseg .w,.mseg .e{display:none}.mseg button{padding:8px 11px;font-size:15px}}
+.mseg .e{font-style:normal}
 .calhead,.yhead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .calhead h1,.yhead h1{flex:1;margin:0;text-align:center;font-size:22px}
 .calhead .nav,.yhead .nav{background:#fff;color:var(--ink)}
@@ -317,15 +321,12 @@ ul.pts li.next::before{content:"➡ 次へ ";font-size:12.5px;background:var(--l
   <!-- ☀️ きょう：今日の流れ・メニュー・選手・練習のあと -->
   <section class="pane" id="p-today"></section>
   <!-- 📝 練習を作る：セット・ピースを並べる -->
-  <section class="pane" id="p-make" hidden></section>
+  <section class="pane" id="p-make" hidden><div id="makeh-w"></div><div id="make-own"></div><div id="p-cal" hidden></div><div id="p-search" hidden></div></section>
   <!-- 🥋 選手：返事・きつさ・痛み・出席 -->
   <section class="pane" id="p-ath" hidden></section>
   <!-- 🔍 ふりかえる：カレンダー・技でさがす・年間の地図 -->
-  <section class="pane" id="p-look" hidden>
-    <div class="lseg" id="lseg"></div>
-    <div id="p-cal"></div>
-    <div id="p-search" hidden></div>
-  </section>
+  <!-- 📅 My schedule（本物の画面をタブの中に・12/17 本人） -->
+  <section class="pane" id="p-ms" hidden><div id="msh"></div></section>
 </div>
 
 <nav class="tabbar" id="tabs">
@@ -333,7 +334,7 @@ ul.pts li.next::before{content:"➡ 次へ ";font-size:12.5px;background:var(--l
   <button data-tab="today" aria-current="true"><b>☀️</b>きょう</button>
   <button data-tab="make"><b>📝</b>練習を作る</button>
   <button data-tab="ath"><b>🥋</b>選手</button>
-  <button data-tab="look"><b>🔍</b>ふりかえる</button>
+  <button data-tab="ms"><b>📅</b>My schedule</button>
   <div class="tb-who">🔒 コーチだけ<br><span id="jrWho"></span></div>
 </nav>
 
@@ -745,20 +746,26 @@ let pEdit = null;
 const tray = (() => { try { return JSON.parse(localStorage.getItem(TRAY_KEY) || 'null') || null; } catch { return null; } })() || { date: '', title: '', start: '', items: [] };
 tray.items = (tray.items || []).map((x) => ({ name: itemName(x) }));
 const saveTray = () => { try { localStorage.setItem(TRAY_KEY, JSON.stringify(tray)); } catch {} };
+/* 📝 練習を作る（12/17 本人：前の「🔍 ふりかえる」もこの中に。ふりかえりの機能は減らさない）
+   📓 メニュー・📚 記録・🔍 さがす＝柔道日誌の画面そのもの／🗺 年間の地図・🧩 ピースの回数＝入口の画面 */
 UI.makeView = 'jr';
-const makeHead = () => `<h2 class="ph" id="makeh"><div class="seg"><button data-act="makeView" data-v="jr" aria-pressed="${UI.makeView === 'jr'}">📓 日誌のメニュー</button><button data-act="makeView" data-v="own" aria-pressed="${UI.makeView !== 'jr'}">🧩 ピースの回数</button></div></h2>`;
+const MV = [['jr', '<i class="e">📓 </i>メニュー'], ['rec', '<i class="e">📚 </i>記録'], ['search', '<i class="e">🔍 </i>さがす'], ['year', '<i class="e">🗺 </i><span class="w">年間の</span>地図'], ['own', '<i class="e">🧩 </i>ピース<span class="w">の回数</span>']];
+const makeHead = () => `<h2 class="ph" id="makeh"><div class="seg mseg">${MV.map(([v, t]) => `<button data-act="makeView" data-v="${v}" aria-pressed="${UI.makeView === v}">${t}</button>`).join('')}</div></h2>`;
 async function renderMake() {
-  const el = $('#p-make');
-  if (UI.makeView === 'jr') { el.innerHTML = makeHead(); navJr('menu'); return; }
+  $('#makeh-w').innerHTML = makeHead();
+  const el = $('#make-own');
+  el.hidden = UI.makeView !== 'own'; $('#p-cal').hidden = UI.makeView !== 'year'; $('#p-search').hidden = true;
+  if (['jr', 'rec', 'search'].includes(UI.makeView)) { navJr(UI.makeView === 'jr' ? 'menu' : UI.makeView); return; }
   hideFrame('jr');
+  if (UI.makeView === 'year') { renderYear(); return; }
   if (!el.innerHTML) el.innerHTML = '<div class="empty">読みこみ中…</div>';
   let P; try { P = await loadPieces(); } catch { el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
   const stale = (p) => p.ago == null || p.ago >= STALE;
   const list = UI.psort === 'old' ? [...P.stats].sort((a, b) => (b.ago ?? 1e9) - (a.ago ?? 1e9)) : [...P.stats].sort((a, b) => b.n30 - a.n30 || b.total - a.total);
   if (!tray.date) tray.date = UI.day >= today() ? UI.day : today();
   const dayMenus = P.menus.filter((m) => m.date === tray.date);
-  if (UI.makeView === 'jr') return;
-  el.innerHTML = `${makeHead()}<div class="mgrid"><div style="display:grid;gap:12px">
+  if (UI.makeView !== 'own') return;
+  el.innerHTML = `<div class="mgrid"><div style="display:grid;gap:12px">
     ${P.sets.length ? `<section class="card sec"><h3>📦 セット<small class="empty" style="font-weight:700">押すと中身が全部並ぶ</small></h3>
       <div class="sets">${P.sets.map((t) => `<button data-act="tSet" data-t="${esc(t.id)}">${esc(t.name)}<small>${(t.items || []).length}つ</small></button>`).join('')}</div></section>` : ''}
     <section class="card sec"><h3>🧩 ピース<small class="empty" style="font-weight:700">押すと右に1つ並ぶ</small></h3>
@@ -879,7 +886,7 @@ function goHash() {
 /* 本物のアプリを、タブの中にそのまま出す（12/17 本人「実際のアプリに入るように・スムーズに」）
    ・note＝柔道ノート（/judo-note/。ログインは柔道ノートのまま）／jr＝柔道日誌（../journal/。ログインは入口と同じ）
    ・一度読んだら消さない（タブを行き来しても読み直さない＝すぐ出る）。柔道日誌は「練習を作る」と「ふりかえる」で同じ1つを使う */
-const FR = { note: ['柔道ノート', KN_URL], jr: ['柔道日誌', '../journal/'] };
+const FR = { note: ['柔道ノート', KN_URL], jr: ['柔道日誌', '../journal/'], ms: ['My schedule', '../'] };
 function frameEl(k) {
   let f = $('#f-' + k);
   if (!f) { f = document.createElement('div'); f.id = 'f-' + k; f.className = 'knf'; f.hidden = true; f.innerHTML = `<iframe title="${FR[k][0]}" allow="clipboard-write; microphone"></iframe>`; document.body.append(f); if (typeof JU !== 'undefined') JU.hookFrame(k, f.querySelector('iframe')); }
@@ -902,7 +909,7 @@ function showNote(hash) {
 }
 // 柔道日誌の画面を切りかえる（日誌の下のボタン・メニューのボタンを、入口から押す。同じ住所の仲間なので日誌は書きかえない）
 function navJr(view) {
-  const fr = showFrame('jr', view === 'menu' ? 'makeh' : 'lseg');
+  const fr = showFrame('jr', 'makeh');
   const go = () => {
     try {
       const d = fr.contentDocument, tb = d && d.querySelector(`#tabbar [data-tab="${view === 'menu' ? 'today' : view}"]`);
@@ -960,14 +967,8 @@ async function renderAth(force) {
 /* =========================================================
    🔍 ふりかえる：🗓 カレンダー（この日なにやった？）・🔍 技でさがす・🗺 年間の地図
    ========================================================= */
-// 12/17 本人「実際のアプリに入るように」：📚 記録・🔍 さがす は柔道日誌の画面そのもの。🗺 年間の地図は入口だけにあるので入口の画面
-function renderLook() {
-  if (UI.look === 'cal') UI.look = 'rec'; if (UI.look === 'search') UI.look = 'jsearch';
-  $('#lseg').innerHTML = `<div class="seg"><button data-act="look" data-l="rec" aria-pressed="${UI.look === 'rec'}">📚 記録</button><button data-act="look" data-l="jsearch" aria-pressed="${UI.look === 'jsearch'}">🔍 さがす</button><button data-act="look" data-l="year" aria-pressed="${UI.look === 'year'}">🗺 年間の地図</button></div>`;
-  if (UI.look !== 'year') { $('#p-cal').hidden = true; $('#p-search').hidden = true; navJr(UI.look === 'rec' ? 'rec' : 'search'); return; }
-  hideFrame('jr'); $('#p-cal').hidden = false; $('#p-search').hidden = true;
-  if (UI.look === 'cal') renderCal(); else if (UI.look === 'year') renderYear(); else renderSearch();
-}
+/* 📅 My schedule：本物の画面をタブの中に（同じ住所の仲間・ログインは入口と同じ my-schedule-auth なので入り直し不要） */
+function renderMs() { showFrame('ms', 'msh'); }
 let calReq = 0;
 async function renderCal() {
   const mo = UI.month, my = ++calReq, el = $('#p-cal');
@@ -1069,7 +1070,7 @@ function paintAt(x, y) {
   if (!w.querySelector('.wl').textContent.startsWith('🏆')) w.querySelector('.wl').textContent = PH[ph];
 }
 $('#p-cal').addEventListener('pointerdown', (e) => {
-  if (UI.look !== 'year' || !UI.brush || !e.target.closest('#ymap .wk')) return;
+  if (UI.makeView !== 'year' || UI.tab !== 'make' || !UI.brush || !e.target.closest('#ymap .wk')) return;
   e.preventDefault(); paintFrom = new Set(); paintBefore = clone(JS.d.phases); paintAt(e.clientX, e.clientY);
 });
 document.addEventListener('pointermove', (e) => { if (paintFrom) { e.preventDefault(); paintAt(e.clientX, e.clientY); } }, { passive: false });
@@ -1105,7 +1106,7 @@ async function pushOn() {
 }
 function clearGo() { try { const u = new URL(location.href); u.searchParams.delete('go'); history.replaceState(null, '', u.pathname + (u.search || '')); } catch {} }
 /* ---------- タブ ---------- */
-const TABS = ['today', 'make', 'ath', 'look'];
+const TABS = ['today', 'make', 'ath', 'ms'];
 function setTab(t) {
   UI.tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.tab === t)));
@@ -1114,7 +1115,7 @@ function setTab(t) {
   if (t === 'today') renderToday();
   if (t === 'make') renderMake();
   if (t === 'ath') renderAth();
-  if (t === 'look') renderLook();
+  if (t === 'ms') renderMs();
   scrollTo(0, 0);
 }
 document.addEventListener('click', (e) => {
@@ -1126,7 +1127,7 @@ document.addEventListener('click', (e) => {
   if (act === 'next') { UI.day = addDays(UI.day, 1); renderToday(); }
   if (act === 'goToday') { UI.day = today(); renderToday(); }
   if (act === 'openDay') { UI.day = a.dataset.d; setTab('today'); }
-  if (act === 'openYear') { UI.look = 'year'; UI.year = +UI.day.slice(0, 4); setTab('look'); }
+  if (act === 'openYear') { UI.makeView = 'year'; UI.year = +UI.day.slice(0, 4); setTab('make'); }
   // きょうのメニュー
   if (act === 'mDel') { const m = DAY.menus.find((x) => x.id === a.dataset.m), nm = m && m.items[i] ? itemName(m.items[i]) : ''; menuOp(a.dataset.m, (x) => { const k = x.items.findIndex((it) => itemName(it) === nm); if (k >= 0) x.items.splice(k, 1); }, `「${nm}」を外しました`); }
   if (act === 'mAdd') { const n = a.dataset.n; menuOp(a.dataset.m, (x) => x.items.push({ name: n, note: '' })).then(() => toast('＋ ' + n)); }
@@ -1155,7 +1156,6 @@ document.addEventListener('click', (e) => {
   if (act === 'athNote') { UI.athView = 'note'; if (!UI.go) UI.go = 'reply'; setTab('ath'); }
   if (act === 'ratioSave') { const v = Math.round((+$('#ratioIn').value || 1.5) * 10) / 10; JU.local('⚠ の目安を直しました', 'ratio', () => JS.d.ratio, (x) => { JS.d.ratio = x; saveSet(); LOAD = null; }, () => { JS.d.ratio = Math.min(3, Math.max(1.1, v)); }); saveSet(); LOAD = null; renderAth(); toast(`⚠ の目安を ×${JS.d.ratio} にしました`); }
   // ふりかえる
-  if (act === 'look') { UI.look = a.dataset.l; renderLook(); }
   if (act === 'mprev' || act === 'mnext') { const [y, m] = UI.month.split('-').map(Number); UI.month = ymd(new Date(y, m - 1 + (act === 'mprev' ? -1 : 1), 1)).slice(0, 7); renderCal(); }
   if (act === 'quick') runSearch(a.dataset.q);
   if (act === 'yprev' || act === 'ynext') { UI.year += act === 'yprev' ? -1 : 1; renderYear(); }
@@ -1182,16 +1182,16 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
   MS.at = 0; PEND = null; LOAD = null; PZ.at = 0;
-  if (UI.tab === 'today') renderToday(); if (UI.tab === 'ath' && UI.athView !== 'note') renderAth(); if (UI.tab === 'look' && UI.look === 'cal') renderCal();
+  if (UI.tab === 'today') renderToday(); if (UI.tab === 'ath' && UI.athView !== 'note') renderAth();
 });
 
 // ?date=YYYY-MM-DD・?tab= で開く。前の入口のタブの名前（cal・search・parts・players・journal）も、新しい4つへ
 { const q = new URLSearchParams(location.search), d = q.get('date'), t = q.get('tab');
   if (/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { UI.day = d; UI.month = d.slice(0, 7); }
-  const OLD = { cal: 'look', search: 'look', parts: 'make', players: 'ath', journal: 'today' };
-  if (t === 'search') UI.look = 'search';
+  const OLD = { cal: 'make', search: 'make', look: 'make', parts: 'make', players: 'ath', journal: 'today', schedule: 'ms' };
+  if (t === 'cal' || t === 'look') UI.makeView = 'rec'; if (t === 'search') UI.makeView = 'search'; if (t === 'parts') UI.makeView = 'own';
   UI.go = String(q.get('go') || '').slice(0, 120);
-  if (q.get('cal') === 'year') UI.look = 'year';
+  if (q.get('cal') === 'year') UI.makeView = 'year';
   JR.ready().then(() => setTab(TABS.includes(t) ? t : OLD[t] || 'today')); }
 </script>
 <script src="undo.js"></script>
