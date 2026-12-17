@@ -473,6 +473,81 @@ td.r,th.r{text-align:right;font-family:var(--f-num)}
 .undobar .btn{background:var(--bg);color:var(--ink);padding:8px 14px}
 @media (min-width:900px){.overlay>.sheet{animation-name:shPop}.overlay.closing>.sheet{animation-name:shFade}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}.overlay,.overlay>.sheet,.overlay.closing,.overlay.closing>.sheet,.overlay.ask>.dialog{animation:none}}
+/* 12/17 色の月を大きく（本人が選んだ 案2・iPad／Mac だけ。iPhone はいままで通り）
+   上の3つのカード → 細い帯1本（▾ ひらく で窓）／左のメニュー → アイコンの細い列／
+   マスの中 → 色の線＋時刻＋名前の1行・土日の列を広く・予定の多い週は行を高く */
+.bd-strip{display:none}
+@media (min-width:700px){
+  .bd{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"strip" "month"!important;gap:6px}
+  .bd-next,.bd-today,.bd-tour{display:none!important}
+  .bd-strip{grid-area:strip;display:flex;gap:6px;align-items:stretch;min-width:0;font-size:12.5px;font-weight:700}
+  .bd-strip>*{border-radius:10px;border:2px solid;padding:3px 9px;display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;background:var(--card);font:inherit;color:inherit;cursor:pointer}
+  .bd-strip .s-next{background:var(--les);border-color:var(--les);color:#fff;flex:none;max-width:42%}
+  .bd-strip .s-next .w{overflow:hidden;text-overflow:ellipsis}
+  .bd-strip .s-next .cd{background:var(--yel);color:#24294f;border-radius:6px;padding:0 6px;font-weight:900;flex:none}
+  .bd-strip .s-today{border-color:var(--yel);background:color-mix(in srgb,var(--yel) 12%,var(--card));flex:none}
+  .bd-strip .s-tour{border-color:var(--tou);background:color-mix(in srgb,var(--tou) 6%,var(--card));flex:1;gap:8px}
+  .bd-strip .s-tour .t{display:inline-flex;gap:4px;align-items:center;min-width:0;max-width:28%;overflow:hidden}
+  .bd-strip .s-tour .t b{background:var(--c);color:#fff;border-radius:6px;padding:0 5px;font-size:11px;flex:none}
+  .bd-strip .s-tour .t.tent b{background:var(--card);color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c)}
+  .bd-strip .s-more{flex:none;border-color:var(--line);color:var(--muted)}
+  main:has(.bd) .notice{padding:3px 10px;font-size:11.5px;margin-bottom:6px;white-space:nowrap;overflow:hidden}
+  main:has(.bd) .notice span{overflow:hidden;text-overflow:ellipsis}
+  main:has(.bd) section.card>.vbar{margin-bottom:6px}
+  .bd-month{min-height:0;grid-template-columns:1.6fr repeat(5,minmax(0,1fr)) 1.6fr}
+  .bd-c{gap:3px;padding:4px 0 5px}
+  .bd-c .n{font-size:12.5px;line-height:15px;padding:0 6px;margin-bottom:1px}
+  .bd-chip{display:flex;align-items:center;height:16px;line-height:16px;margin:0 5px;padding:0 0 0 6px;background:none;color:var(--ink);font-size:12px;font-weight:600;border-radius:0;position:relative}
+  .bd-chip::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:3px;border-radius:2px;background:var(--c)}
+  .bd-chip i{flex:none;min-width:2.75em;margin-right:6px;color:var(--c);font-weight:800;font-variant-numeric:tabular-nums;opacity:1}
+  .bd-chip .nm{overflow:hidden;text-overflow:ellipsis}
+  .bd-chip.bd-x{background:none!important;color:var(--muted)!important}.bd-chip.bd-x::before{background:var(--muted)}
+  .bd-chip.bd-unrec{background:none!important;color:var(--ink)!important;box-shadow:none;outline:1px dashed var(--c);outline-offset:-1px}
+  .bd-chip .bd-pm{margin-left:4px;flex:none}.bd-chip .bd-pm.ok{color:var(--paid,#0e8f84)}
+  .bd-pm{box-shadow:inset 0 0 0 1px var(--line)}.bd-pm.due{box-shadow:none}
+  .bd-bar{height:17px;line-height:17px;font-size:11.5px;font-weight:700}
+  .bd-chip.more{display:block;color:var(--muted);font-weight:900;text-align:right}.bd-chip.more::before{display:none}
+}
+@media (min-width:900px){
+  nav.side{width:72px;padding:12px 5px;align-items:center;gap:2px}
+  nav.side .brand{display:none}
+  .side button.nav{flex-direction:column;gap:1px;font-size:10.5px;padding:7px 0;width:62px;justify-content:center}
+  .side .btn{order:-1;margin:0 0 10px!important;width:52px;height:52px;border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-size:10px;gap:1px}
+  .side .btn b{font-size:22px;line-height:22px}
+  .side .btn.ghost{order:0;margin:8px 0 0!important;width:48px;height:48px}
+  .side .btn.ghost b{font-size:17px}
+  .side .gear{font-size:10px;display:flex;flex-direction:column;align-items:center;padding:6px 4px}
+  .side .gear b{font-size:18px}
+}
+/* 帯の「▾ ひらく」の窓：次の予定・今日・その月の大会と講習。✕・外・下へスライドで閉じる */
+.sheet.pop{max-width:640px}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
+.pop-top{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.pp{border-radius:14px;border:3px solid;padding:10px 12px;background:var(--card);text-align:left;font:inherit;color:inherit;min-width:0}
+.pp .lab{font-size:12px;font-weight:700;opacity:.9}
+.pp.next{background:#6b4fd8;border-color:#6b4fd8;color:#fff;cursor:pointer}
+.pp.next .who{font-size:22px;font-weight:900;line-height:1.2;margin:2px 0;word-break:break-all}
+.pp.next .sub{font-size:13px;font-weight:700;opacity:.92}
+.pp.next .cd{display:inline-block;margin-top:6px;background:#ffd84d;color:#24294f;font-weight:900;font-size:15px;border-radius:9px;padding:1px 9px}
+.pp.today{border-color:#ffd84d;background:color-mix(in srgb,#ffd84d 12%,var(--card))}
+.pp.today .bd-row{grid-template-columns:auto 6px 1fr}
+.pp h4{margin:0 0 6px;font-size:15px;font-weight:800;display:flex;align-items:center;gap:6px}
+.pp h4 small{font-size:12px;color:var(--muted);font-weight:600}
+.pp.tour{border-color:#e8641b;background:color-mix(in srgb,#e8641b 6%,var(--card));--tou:#e8641b}
+.pp .mnav{margin-left:auto;display:flex;align-items:center;gap:4px}
+.pp .mnav button{border:0;background:var(--card);border-radius:999px;width:32px;height:32px;font-size:16px;font-weight:800;color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,#e8641b 35%,transparent)}
+.pp .mnav b{font-size:14px;min-width:78px;text-align:center}
+.pp .tr{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border:0;border-top:1px dashed color-mix(in srgb,#e8641b 35%,transparent);background:none;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.pp .tr:first-of-type{border-top:0}
+.pp .tr .dt{background:var(--c);color:#fff;border-radius:8px;text-align:center;font-weight:800;font-size:14px;line-height:1.15;padding:4px 0}
+.pp .tr .dt small{display:block;font-size:11px;font-weight:700}
+.pp .tr.tent .dt{background:var(--card);color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.pp .tr .nm{font-weight:800;font-size:14px;line-height:1.25;min-width:0}
+.pp .tr .nm small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.pp .tr .left{font-size:13px;font-weight:800;color:#e8641b;white-space:nowrap}
+.pp .empty{color:var(--muted);font-size:14px}
+.pop .hint2{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0}
+@media (max-width:699px){.pop-top{grid-template-columns:1fr}.pp .tr{grid-template-columns:80px minmax(0,1fr) auto;gap:8px}}
 </style>
 </head>
 <body>
@@ -804,7 +879,7 @@ function render(){
   const nav=TABS().map(([k,n])=>`<button class="nav" data-act="tab" data-v="${k}" aria-current="${UI.tab===k}">${ICON[k]}<span>${n}</span></button>`).join('');
   g('tabbar').innerHTML=nav;
   g('fab').textContent=L('＋ 予定','＋ Event');
-  g('side').innerHTML=`${brand()}${nav}<button class="btn" data-act="newEvent">${L('＋ 予定を追加','＋ Add event')}</button><button class="btn ghost" data-act="newLesson" style="margin-top:8px">${L('＋ レッスンを記録','＋ Log a lesson')}</button><button class="gear" data-act="settings" style="margin-top:auto">${L('設定（料金・言語）','Settings (rates, language)')}</button>`;
+  g('side').innerHTML=`${brand()}${nav}<button class="btn" data-act="newEvent" aria-label="${L('予定を追加','Add event')}"><b>＋</b>${L('予定','Add')}</button><button class="btn ghost" data-act="newLesson" aria-label="${L('レッスンを記録','Log a lesson')}"><b>✍︎</b>${L('記録','Log')}</button><button class="gear" data-act="settings" style="margin-top:auto" aria-label="${L('設定（料金・言語）','Settings (rates, language)')}"><b>⚙︎</b>${L('設定','Settings')}</button>`;
   const prevTg=g('tgb');if(prevTg)UI.tgScroll=prevTg.scrollTop;
   const v={home,cal,stu:UI.sid?stuDetail:stuList,money:moneyView}[UI.tab]();
   g('main').className='tab-'+UI.tab;
@@ -970,17 +1045,21 @@ function bdNext(){
   const mins=Math.round((best.a-now)/60000), i=dayDiff(t,best.d);
   return {...best,i,left:mins<24*60?bdLeft(mins):i<=1?L(`明日 ${fromMin(best.it.start)}`,`Tomorrow ${fromMin(best.it.start)}`):L(`${i}日後`,`in ${i} days`)};
 }
+// 練習の名前を短く（「Comp team training U12」→「U12」）。短くできなければ null
+const bdShort=t=>{const s=(t||'').replace(/comp(etition)?\s*team|training|\(judo\)|\ball\b|and above/gi,'').replace(/[()（）]/g,' ').replace(/\s+/g,' ').trim();return s&&!/^(judo|練習)$/i.test(s)?s:null};
 function bdMonth(){
   const [y,m]=UI.cal.split('-').map(Number), t=today();
   const first=new Date(y,m-1,1), start=ymd(new Date(y,m-1,1-first.getDay()));
   let h=L(DOW,DOW_EN).map((d,i)=>`<div class="bd-dow ${i==0?'sun':i==6?'sat':''}">${d}</div>`).join(''), rows=0;
+  const wide=innerWidth>=700;
   for(let i=0;i<42;i++){const d=addDays(start,i), x=parse(d), g0=x.getDay();
     if(i%7===0){if(i>=28&&x.getMonth()!==m-1)break;rows++}
     const out=x.getMonth()!==m-1, its=bdItems(d);
     // 何日か続く大会は、ますをまたぐ1本の帯（週の始まりと最初の日だけ名前）
     const bars=its.filter(i=>i.allDay).map(i=>{const e=i.o, s=d===e.date||g0===0, en=!e.edate||d===e.edate||g0===6;
       return `<div class="bd-bar ${s?'st':'mid'} ${en?'en':''} ${i.cx?'bd-x':''}" style="--c:${bdCol(i)}">${s?esc(i.label):'&nbsp;'}</div>`}).join('');
-    const chips=its.filter(i=>!i.allDay).map(i=>`<div class="bd-chip ${i.cx?'bd-x':''} ${bdUnrec(i,d)?'bd-unrec':''}" style="--c:${bdCol(i)}"><i>${fromMin(i.start).replace(/:00$/,'')}${tzMark(i.o)}</i>${esc(i.kind==='event'&&i.o.type==='practice'&&!i.cx?L('練習','Practice'):bdLabel(i))}${bdPay(i)}</div>`).join('');
+    // iPad・Mac は時刻を「18:00」の形でそろえる。土日（列が広い）は練習の名前も短く出す
+    const chips=its.filter(i=>!i.allDay).map(i=>`<div class="bd-chip ${i.cx?'bd-x':''} ${bdUnrec(i,d)?'bd-unrec':''}" style="--c:${bdCol(i)}"><i>${wide?fromMin(i.start):fromMin(i.start).replace(/:00$/,'')}${tzMark(i.o)}</i><span class="nm">${esc(i.kind==='event'&&i.o.type==='practice'&&!i.cx?(wide&&(g0===0||g0===6)&&bdShort(i.o.title))||L('練習','Practice'):bdLabel(i))}</span>${bdPay(i)}</div>`).join('');
     h+=`<button class="bd-c ${out?'out':''} ${g0===0?'sun':g0===6?'sat':''} ${d===t?'today':''} ${d<t&&!out?'past':''}" data-act="bday" data-v="${d}" aria-label="${dl(d)} ${its.length}"><span class="n"><b>${x.getDate()}</b>${d===t?`<span class="tl" style="font-size:11px">${L('今日','Today')}</span>`:''}</span>${bars}${chips}</button>`;
   }
   return `<div class="bd-month" id="bdm" data-swipe="cal" style="--rows:${rows}">${h}</div>`;
@@ -1001,8 +1080,28 @@ function boardView(){
   const tourBox=`<div class="bd-box bd-tour"><h4>🏆 ${L('大会・講習','Tournaments & clinics')} <small>${L('あと何日','days to go')}</small></h4>${tours.length?`<div class="bd-tlist">${tours.map(e=>{const n=Math.max(0,dayDiff(t,e.date)), c=BD_COL[e.type];
     return `<button class="bd-tr ${/仮|TBD|tentative/i.test(e.title)?'tent':''} ${n<=10?'soon':''}" style="--c:${c}" data-act="openEvent" data-id="${e.id}"><div class="dt">${md(e.date)}<small>${e.edate?'〜'+md(e.edate):dow(e.date)}</small></div><div class="nm">${esc(e.title)}<small>${esc(e.place||evtName(e.type))}</small></div><div class="left">${n?L(`あと${n}日`,`${n}d`):L('今日','Today')}</div></button>`}).join('')}</div>`:`<div class="empty">${L('予定はまだありません。','Nothing yet.')}</div>`}</div>`;
   const leg=`<div class="bd-leg"><span class="lg" style="--c:${BD_COL.lesson}">${L('レッスン','Lesson')}</span><span class="lg" style="--c:${BD_COL.practice}">${L('柔道の練習','Practice')}</span><span class="lg" style="--c:${BD_COL.match}">${L('大会','Tournament')}</span><span class="lg" style="--c:${BD_COL.seminar}">${L('講習','Clinic')}</span><span class="lg" style="--c:${BD_COL.personal}">${L('個人','Personal')}</span><span class="lg bd-x" style="--c:#999">${L('キャンセル','Cancelled')}</span><span>${L('お金：','Pay: ')}<span class="bd-pm due">${L('未','$')}</span> ${L('未払い','unpaid')} ・ <span class="bd-pm" style="box-shadow:inset 0 0 0 1px var(--line)">${L('券','P')}</span> ${L('回数券','pack')} ・ ✓ ${L('支払い済み','paid')} ・ ${L('点線のわく＝記録がまだ','outlined = not logged yet')}</span></div>`;
-  return `<div class="bd">${nextBox}${todayBox}${tourBox}${bdMonth()}${leg}</div>`;
+  const strip=`<div class="bd-strip">${nx?`<button class="s-next" data-act="openStrip"><span class="w">⏰ ${L('次','Next')} ${nx.i?dl(nx.d)+' ':''}${fromMin(nx.it.start)}${tzMark(nx.it.o)} ${esc(bdLabel(nx.it))}</span><span class="cd">${nx.left}</span></button>`:''}<button class="s-today" data-act="openStrip">⭐ ${L('今日','Today')} ${tod.length?L(`${tod.length}件`,`${tod.length}`):L('予定なし','nothing')}</button><button class="s-tour" data-act="openStrip">🏆 ${tours.slice(0,4).map(e=>`<span class="t ${/仮|TBD|tentative/i.test(e.title)?'tent':''}" style="--c:${BD_COL[e.type]}"><b>${md(e.date)}</b>${esc(e.title)}</span>`).join('')||L('大会・講習の予定なし','No tournaments')}</button><button class="s-more" data-act="openStrip">▾ ${L('ひらく','Open')}</button></div>`;
+  return `<div class="bd">${strip}${nextBox}${todayBox}${tourBox}${bdMonth()}${leg}</div>`;
 }
+// 帯の「▾ ひらく」の窓：次の予定・今日・表に出ている月の大会と講習（‹ › で月を変える）
+function openStrip(mon){
+  UI.popM=mon||UI.popM||UI.cal;const ym=UI.popM,[yy,mm]=ym.split('-').map(Number),t=today(),nx=bdNext(),tod=bdItems(t);
+  const tours=S.events.filter(e=>['match','seminar','exam'].includes(e.type)&&!e.deadline&&e.date.slice(0,7)<=ym&&(e.edate||e.date).slice(0,7)>=ym).sort((a,b)=>a.date.localeCompare(b.date));
+  const body=`<div class="pop-top">${nx?`<button class="pp next" ${bdAct(nx.it)}><div class="lab">⏰ ${L('次の予定','Up next')} ・ ${dl(nx.d)}</div><div class="who">${fromMin(nx.it.start)}${tzMark(nx.it.o)} ${esc(bdLabel(nx.it))}</div><div class="sub">${nx.it.kind==='lesson'?L('レッスン','Lesson'):esc(evtName(nx.it.o.type))}</div><span class="cd">${nx.left}</span></button>`:`<div class="pp next"><div class="lab">⏰ ${L('次の予定','Up next')}</div><div class="sub">${L('しばらく予定はありません','Nothing coming up')}</div></div>`}
+    <div class="pp today"><h4>⭐ ${L('今日','Today')} <small>${dl(t)}</small></h4>${tod.length?tod.map(it=>`<button class="bd-row ${it.cx?'cx':''}" ${bdAct(it)}><div class="t">${it.allDay?L('終日','All day'):fromMin(it.start)+tzMark(it.o)}</div><div class="k ${it.cx?'bd-x':''}" style="background:${bdCol(it)}"></div><div class="w">${esc(bdLabel(it))}${bdPay(it,true)}</div></button>`).join(''):`<div class="empty">${L('今日の予定はありません。','Nothing scheduled today.')}</div>`}</div></div>
+    <div class="pp tour"><h4>🏆 ${L('大会・講習','Tournaments & clinics')} <small>${L(`${tours.length}件`,`${tours.length}`)}</small><span class="mnav"><button data-act="popMon" data-v="-1" aria-label="${L('前の月','Previous month')}">‹</button><b>${LANGV==='en'?parse(ym+'-01').toLocaleDateString('en-US',{month:'short',year:'numeric'}):`${yy}年${mm}月`}</b><button data-act="popMon" data-v="1" aria-label="${L('次の月','Next month')}">›</button></span></h4>
+    ${tours.map(e=>{const n=dayDiff(t,e.date);return `<button class="tr ${/仮|TBD|tentative/i.test(e.title)?'tent':''}" style="--c:${BD_COL[e.type]}" data-act="openEvent" data-id="${e.id}"><div class="dt">${md(e.date)}${e.edate?'〜'+md(e.edate):''}<small>${dow(e.date)}${e.edate?'〜'+dow(e.edate):''}</small></div><div class="nm">${esc(e.title)}<small>${esc(e.place||evtName(e.type))}</small></div><div class="left">${n>0?L(`あと${n}日`,`${n}d`):n===0?L('今日','Today'):L('終わり','Done')}</div></button>`}).join('')||`<div class="empty">${L('この月の大会・講習はありません。','No tournaments or clinics this month.')}</div>`}</div>
+    <p class="hint2">${L('✕・外をタップ・下へスライドで閉じます','Tap ✕ or outside, or swipe down, to close')}</p>`;
+  const keep=g('layer').querySelector('.sheet.pop');
+  if(keep){keep.querySelector('.pop-body').innerHTML=body;return}
+  openSheet(L('予定のまとめ','Overview'),`<div class="pop-body">${body}</div>`);
+  const sh=g('layer').querySelector('.sheet');sh.classList.add('pop');sh.insertAdjacentHTML('afterbegin','<div class="grab"></div>');
+}
+// 下へスライドで閉じる（窓のいちばん上にいるときだけ）
+let pd=null;
+document.addEventListener('touchstart',e=>{const sh=e.target.closest('.sheet.pop');pd=sh&&sh.scrollTop<=0&&e.touches.length===1?{sh,y:e.touches[0].clientY,dy:0}:null},{passive:true});
+document.addEventListener('touchmove',e=>{if(!pd)return;pd.dy=e.touches[0].clientY-pd.y;if(pd.dy>0){pd.sh.style.transition='none';pd.sh.style.transform=`translateY(${pd.dy}px)`}},{passive:true});
+document.addEventListener('touchend',()=>{if(!pd)return;const {sh,dy}=pd;pd=null;sh.style.transition='transform .2s';if(dy>90){sh.style.transform=`translateY(${innerHeight}px)`;setTimeout(closeSheet,150)}else sh.style.transform=''},{passive:true});
 // 月の表を画面の残りの高さに合わせ、入りきらない日は「＋◯」にする
 function fitBoard(){
   const m=g('bdm');if(!m)return;
@@ -1012,6 +1111,10 @@ function fitBoard(){
     m.style.height=Math.max(360,innerHeight-m.getBoundingClientRect().top-scrollY*0-res)+'px';
     const over=document.documentElement.scrollHeight-innerHeight;if(over>0)m.style.height=Math.max(360,m.offsetHeight-over)+'px'}
   else m.style.height='';
+  // iPad・Mac：予定の多い週の行を高く（いちばん多い日の件数に合わせる）
+  if(innerWidth>=700){const cs=[...m.querySelectorAll('.bd-c')],rs=[];for(let r=0;r*7<cs.length;r++)rs.push(Math.max(1,...cs.slice(r*7,r*7+7).map(c=>c.querySelectorAll('.bd-chip,.bd-bar').length)));
+    m.style.gridTemplateRows='26px '+rs.map(n=>`minmax(${26+n*19}px,${n+1}fr)`).join(' ')}
+  else m.style.gridTemplateRows='';
   m.querySelectorAll('.bd-c').forEach(c=>{const ch=[...c.querySelectorAll('.bd-chip,.bd-bar')];let hid=0;
     while(c.scrollHeight>c.clientHeight+1&&ch.length){const el=ch.pop();el.style.display='none';hid++}
     if(hid){const mo=document.createElement('div');mo.className='bd-chip more';mo.textContent='＋'+hid;c.appendChild(mo);
@@ -2390,6 +2493,8 @@ document.addEventListener('click',e=>{
     case 'scopePick':{g('scope-ask')?.remove();const cb=F.scopeCb;F.scopeCb=null;if(v!=='cancel'&&cb)cb(v);break}
     case 'view':{UI.tgScroll=null;const mo=x=>x==='month'||x==='board';if(mo(v)&&!mo(UI.view)){UI.cal=UI.anchor.slice(0,7);UI.day=UI.anchor}else if(!mo(v)&&mo(UI.view))UI.anchor=UI.day;UI.view=v;try{localStorage.setItem('my-schedule-calview',v)}catch(e){}render();break}
     case 'bday':UI.day=v;UI.anchor=v;dayPopup(v,null,true);break;
+    case 'openStrip':openStrip(UI.cal);break;
+    case 'popMon':openStrip(monthShift(UI.popM,+v));break;
     case 'filter':UI.filter=v;render();break;
     case 'goToday':UI.anchor=today();UI.day=today();UI.cal=today().slice(0,7);UI.tgScroll=null;render();break;
     case 'calNav':UI.tgScroll=null;if(UI.view==='month'||UI.view==='board')UI.cal=monthShift(UI.cal,+v);else UI.anchor=addDays(UI.anchor,+v*{day:1,'3day':3,week:7}[UI.view]);render();break;
