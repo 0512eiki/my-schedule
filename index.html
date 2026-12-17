@@ -469,7 +469,7 @@ td.r,th.r{text-align:right;font-family:var(--f-num)}
 .mq.open .lb{color:var(--plan)}
 .mq input[type=date],.mq input[type=time],.mq select{width:auto;min-width:150px}
 .msgsheet .btn:disabled{opacity:.4;cursor:default}
-.undobar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:35;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100% - 24px);font-weight:700;font-size:14px}
+.undobar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:35;white-space:nowrap;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100% - 24px);font-weight:700;font-size:14px}
 .undobar .btn{background:var(--bg);color:var(--ink);padding:8px 14px}
 @media (min-width:900px){.overlay>.sheet{animation-name:shPop}.overlay.closing>.sheet{animation-name:shFade}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}.overlay,.overlay>.sheet,.overlay.closing,.overlay.closing>.sheet,.overlay.ask>.dialog{animation:none}}
@@ -1972,7 +1972,7 @@ function msApply(){
 function msUndoBar(n){
   g('undobar')?.remove();
   const b=document.createElement('div');b.className='undobar';b.id='undobar';
-  b.innerHTML=`<span>✓ ${L(`メッセージから ${n}件を入れました`,`Saved ${n} from the message`)}</span><button class="btn sm" data-act="msUndo">${L('元に戻す','Undo')}</button>`;
+  b.innerHTML=`<span>✓ ${L(`${n}件を入れました`,`Saved ${n}`)}</span><button class="btn sm" data-act="msUndo">${L('元に戻す','Undo')}</button>`;
   document.body.appendChild(b);
   clearTimeout(msUndoBar.t);msUndoBar.t=setTimeout(()=>{b.remove();MS_UNDO=null},60000);
 }
