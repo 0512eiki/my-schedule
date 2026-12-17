@@ -93,6 +93,7 @@ h2.ph small{font-size:14px;color:var(--dim);font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:60;background:rgba(13,13,18,.94);color:#fff;border-radius:999px;padding:10px 18px;font-size:15px;font-weight:800;pointer-events:none;max-width:90vw}
 .undo{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:61;background:rgba(13,13,18,.94);color:#fff;border-radius:16px;padding:8px 8px 8px 16px;font-size:15px;font-weight:800;display:flex;gap:12px;align-items:center;max-width:92vw}
 .undo[hidden],.toast[hidden]{display:none}
+@media (max-width:899px){.undo{bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 62px);left:12px;transform:none;max-width:calc(100vw - 24px)}}
 .knf{position:fixed;left:0;right:0;top:80px;bottom:calc(var(--tabh) + env(safe-area-inset-bottom));z-index:30;background:#fff;border-radius:18px 18px 0 0;overflow:hidden;box-shadow:0 2px 0 rgba(13,13,18,.06)}
 .knf[hidden]{display:none}
 .knf iframe{width:100%;height:100%;border:0;display:block}
@@ -353,6 +354,8 @@ const jpDate = (d) => { const [, m, dd] = d.split('-').map(Number); return `${m}
 const JRget = async (path) => { const r = await JR.fetch(path); if (!r.ok) throw new Error('journal ' + r.status); return r.json(); };
 const JRput = async (path, body) => { const r = await JR.fetch(path, { method: 'PUT', body: JSON.stringify(body) }); if (!r.ok) throw new Error('put ' + r.status); return r.json(); };
 const sb = () => JR._sb;
+// 自動の保存（はじめのピース・前の部品箱から移す）は、取り消しの記録に入れない
+const JRputAuto = async (path, body) => { window.__undoing = true; try { return await JRput(path, body); } finally { window.__undoing = false; } };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const rid = (d) => d + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 const nkey = (s) => String(s || '').normalize('NFKC').replace(/[\s・、，,。．.（）()「」\-ー～〜:：]/g, '').toLowerCase();
@@ -632,9 +635,8 @@ async function menuOp(id, fn, label) {
     const before = clone(m.items || []);
     m.items = before.filter((it) => String(it.name || '').trim() || String(it.note || '').trim());
     fn(m);
-    await JRput('api/menus/' + id, m); PZ.at = 0;
+    JU.label(label); await JRput('api/menus/' + id, m); PZ.at = 0;
     await loadTodayMenu();
-    if (label) undoBar(label, () => menuOp(id, (x) => { x.items = before; }));
   } catch { toast('直せませんでした（電波を確認して、もう一度）'); }
 }
 async function newMenu(items, fromId) {
@@ -660,7 +662,7 @@ async function saveAfter() {
   const d = UI.day, id = rid(d);
   msg.innerHTML = '<div class="empty">残しています…</div>';
   try {
-    await JRput('api/reflections/' + id, { date: d, menu_id: DAY.menus[0]?.id || null, about: 'class', said: points.map((x) => x.text).join('\n'), audio: '', points, status: 'ok', name_warn: warn, created_at: new Date().toISOString() });
+    JU.label('練習のあとを残しました'); await JRput('api/reflections/' + id, { date: d, menu_id: DAY.menus[0]?.id || null, about: 'class', said: points.map((x) => x.text).join('\n'), audio: '', points, status: 'ok', name_warn: warn, created_at: new Date().toISOString() });
     toast('✅ 残しました'); renderToday();
   } catch { msg.innerHTML = '<div class="err">残せませんでした（電波を確認して、もう一度）</div>'; }
 }
@@ -693,10 +695,10 @@ async function readTemplates() {
     for (const [id, name, items] of SET_SEED) {
       if (names.has(normName(name)) || ts.some((t) => t.id === id)) continue;
       const t = { id, name, items: items.map(([n, a]) => ({ name: joinAmt(n, a), note: '' })), sort: sort++, created_at: now };
-      await JRput('api/templates/' + id, t); ts.push(t);
+      await JRputAuto('api/templates/' + id, t); ts.push(t);
     }
     row = { id: PIECES_ID, name: '🧩 ピース', items: clone(PIECE_SEED), sort: 9999, created_at: now };
-    await JRput('api/templates/' + PIECES_ID, row); ts.push(row);
+    await JRputAuto('api/templates/' + PIECES_ID, row); ts.push(row);
   }
   return { ts, row };
 }
@@ -706,7 +708,7 @@ async function movePartsOnce(row) {
   const have = new Set(row.items.map((p) => normName(p.name)));
   const add = JS.d.parts.filter((p) => p && String(p.name || '').trim() && !have.has(normName(p.name)) && have.add(normName(p.name)))
     .map((p) => ({ name: String(p.name).trim().slice(0, 120), note: p.minutes ? `${p.minutes}分` : '' }));
-  if (add.length) { row.items = [...row.items, ...add]; await JRput('api/templates/' + PIECES_ID, row); }
+  if (add.length) { row.items = [...row.items, ...add]; await JRputAuto('api/templates/' + PIECES_ID, row); }
   JS.d.partsMoved = true; saveSet(true);
   return add.length;
 }
@@ -780,13 +782,14 @@ async function renderMake() {
 async function addPiece() {
   const name = $('#ap-name').value.trim(), note = $('#ap-note').value.trim(); if (!name) return;
   if (PZ.row && PZ.row.items.some((p) => normName(p.name) === normName(name))) { toast('同じ名前のピースがもうあります'); return; }
+  JU.label('ピース「' + name + '」を足しました');
   if (await pieceOp((items) => { if (!items.some((p) => normName(p.name) === normName(name))) items.push({ name: name.slice(0, 120), note: note.slice(0, 40) }); })) { toast('＋ ピースに足しました：' + name); renderMake(); }
 }
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.id === 't-date') { tray.date = t.value || UI.day; saveTray(); renderMake(); }
-  if (t.id === 't-title') { tray.title = t.value; saveTray(); }
-  if (t.id === 't-start') { tray.start = t.value; saveTray(); }
+  if (t.id === 't-date' || t.id === 't-title' || t.id === 't-start') JU.local('並べたメニューを直しました', 'tray-f', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => {
+    if (t.id === 't-date') tray.date = t.value || UI.day; if (t.id === 't-title') tray.title = t.value; if (t.id === 't-start') tray.start = t.value; }, false);
+  if (t.id === 't-date' || t.id === 't-title' || t.id === 't-start') { saveTray(); if (t.id === 't-date') renderMake(); }
 });
 async function trayToJournal(appendId) {
   const items = tray.items.map((x) => ({ name: x.name, note: '' })), msg = $('#t-msg');
@@ -879,7 +882,7 @@ function goHash() {
 const FR = { note: ['柔道ノート', KN_URL], jr: ['柔道日誌', '../journal/'] };
 function frameEl(k) {
   let f = $('#f-' + k);
-  if (!f) { f = document.createElement('div'); f.id = 'f-' + k; f.className = 'knf'; f.hidden = true; f.innerHTML = `<iframe title="${FR[k][0]}" allow="clipboard-write; microphone"></iframe>`; document.body.append(f); }
+  if (!f) { f = document.createElement('div'); f.id = 'f-' + k; f.className = 'knf'; f.hidden = true; f.innerHTML = `<iframe title="${FR[k][0]}" allow="clipboard-write; microphone"></iframe>`; document.body.append(f); if (typeof JU !== 'undefined') JU.hookFrame(k, f.querySelector('iframe')); }
   return f;
 }
 function placeFrames() { document.querySelectorAll('.knf:not([hidden])').forEach((f) => { const h = $('#' + f.dataset.head); if (h) f.style.top = Math.round(h.getBoundingClientRect().bottom + 8) + 'px'; }); }
@@ -1034,7 +1037,7 @@ async function runSearch(q) {
       ${by.get(d).slice(0, 4).map((h) => `<div class="hit"><span class="k ${h.kind}">${KIND[h.kind] || h.label || ''}</span><span>${esc(h.pre || '')}<mark>${esc(h.hit || '')}</mark>${esc(h.post || '')}</span></div>`).join('')}
     </button>`).join('') || '<div class="empty">見つかりませんでした</div>'}</div>`;
 }
-let paintFrom = null;
+let paintFrom = null, paintBefore = null;
 async function renderYear() {
   const el = $('#p-cal'), my = ++calReq;
   el.innerHTML = '<div class="empty">読みこみ中…</div>';
@@ -1067,10 +1070,12 @@ function paintAt(x, y) {
 }
 $('#p-cal').addEventListener('pointerdown', (e) => {
   if (UI.look !== 'year' || !UI.brush || !e.target.closest('#ymap .wk')) return;
-  e.preventDefault(); paintFrom = new Set(); paintAt(e.clientX, e.clientY);
+  e.preventDefault(); paintFrom = new Set(); paintBefore = clone(JS.d.phases); paintAt(e.clientX, e.clientY);
 });
 document.addEventListener('pointermove', (e) => { if (paintFrom) { e.preventDefault(); paintAt(e.clientX, e.clientY); } }, { passive: false });
-const paintEnd = () => { if (!paintFrom) return; const n = paintFrom.size; paintFrom = null; saveSet(); if (n) renderYear(); };
+const paintEnd = () => { if (!paintFrom) return; const n = paintFrom.size; paintFrom = null; saveSet(); if (n) renderYear();
+  const b0 = paintBefore, a0 = clone(JS.d.phases); paintBefore = null;
+  if (n && JSON.stringify(b0) !== JSON.stringify(a0)) JU.rec({ app: 'local', key: 'phases', label: '年間の地図の色を直しました', undo: async () => { JS.d.phases = clone(b0); saveSet(); }, redo: async () => { JS.d.phases = clone(a0); saveSet(); }, single: true }); };
 document.addEventListener('pointerup', paintEnd); document.addEventListener('pointercancel', paintEnd);
 
 /* ---------- 通知（ホーム画面のアプリ「柔道」に届ける）と、通知から開いたときの行き先 ----------
@@ -1129,17 +1134,17 @@ document.addEventListener('click', (e) => {
   if (act === 'mNewSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (t) newMenu(clone(t.items).map((it) => ({ name: it.name, note: it.note || '' })), t.id); }
   // 練習を作る
   if (act === 'psort') { UI.psort = a.dataset.s; renderMake(); }
-  if (act === 'tSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (!t) return; for (const it of t.items || []) if (String(it.name || '').trim()) tray.items.push({ name: it.name }); if (!tray.title) tray.title = t.name; saveTray(); renderMake(); toast(`📦 ${t.name}（${(t.items || []).length}つ）`); }
-  if (act === 'pAdd') { const p = PZ.row?.items[i]; if (!p) return; tray.items.push({ name: joinAmt(p.name, p.note) }); saveTray(); renderMake(); toast(`＋ ${p.name}（${tray.items.length}こめ）`); }
+  if (act === 'tSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (!t) return; JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { for (const it of t.items || []) if (String(it.name || '').trim()) tray.items.push({ name: it.name }); if (!tray.title) tray.title = t.name; }); saveTray(); renderMake(); toast(`📦 ${t.name}（${(t.items || []).length}つ）`); }
+  if (act === 'pAdd') { const p = PZ.row?.items[i]; if (!p) return; JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { tray.items.push({ name: joinAmt(p.name, p.note) }); }); saveTray(); renderMake(); toast(`＋ ${p.name}（${tray.items.length}こめ）`); }
   if (act === 'pEdit') { e.stopPropagation(); pEdit = i; renderMake().then(() => $('#pe-name')?.focus()); }
   if (act === 'pCancel') { pEdit = null; renderMake(); }
   if (act === 'pSave') { const old = PZ.row?.items[i], n = $('#pe-name').value.trim(), note = $('#pe-note').value.trim(); pEdit = null;
-    if (old && n) pieceOp((items) => { const k = items.findIndex((p) => p.name === old.name); if (k >= 0) items[k] = { name: n.slice(0, 120), note: note.slice(0, 40) }; }).then(() => renderMake()); else renderMake(); }
+    if (old && n) JU.label(`ピース「${old.name}」を直しました`), pieceOp((items) => { const k = items.findIndex((p) => p.name === old.name); if (k >= 0) items[k] = { name: n.slice(0, 120), note: note.slice(0, 40) }; }).then(() => renderMake()); else renderMake(); }
   if (act === 'pDel') { const old = PZ.row?.items[i]; pEdit = null;
-    if (old && confirm(`「${old.name}」をピースから消しますか？（日誌のメニューは消えません）`)) pieceOp((items) => { const k = items.findIndex((p) => p.name === old.name); if (k >= 0) items.splice(k, 1); }).then(() => renderMake()); else renderMake(); }
-  if (act === 'tUp' || act === 'tDown') { const j = i + (act === 'tUp' ? -1 : 1); if (j >= 0 && j < tray.items.length) { [tray.items[i], tray.items[j]] = [tray.items[j], tray.items[i]]; saveTray(); renderMake(); } }
-  if (act === 'tDel') { tray.items.splice(i, 1); saveTray(); renderMake(); }
-  if (act === 'tClear') { const before = tray.items.slice(); tray.items = []; saveTray(); renderMake(); undoBar('ぜんぶ外しました', () => { tray.items = before; saveTray(); renderMake(); }); }
+    if (old && confirm(`「${old.name}」をピースから消しますか？（日誌のメニューは消えません）`)) JU.label(`ピース「${old.name}」を消しました`), pieceOp((items) => { const k = items.findIndex((p) => p.name === old.name); if (k >= 0) items.splice(k, 1); }).then(() => renderMake()); else renderMake(); }
+  if (act === 'tUp' || act === 'tDown') { const j = i + (act === 'tUp' ? -1 : 1); if (j >= 0 && j < tray.items.length) { JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { [tray.items[i], tray.items[j]] = [tray.items[j], tray.items[i]]; }); saveTray(); renderMake(); } }
+  if (act === 'tDel') { JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { tray.items.splice(i, 1); }); saveTray(); renderMake(); }
+  if (act === 'tClear') { JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { tray.items = []; }); saveTray(); renderMake(); }
   if (act === 'tNew') trayToJournal(null);
   if (act === 'tAppend') trayToJournal(a.dataset.id);
   // 選手
@@ -1148,7 +1153,7 @@ document.addEventListener('click', (e) => {
   if (act === 'makeView') { UI.makeView = a.dataset.v; renderMake(); }
   if (act === 'athView') { UI.athView = a.dataset.v; renderAth(); }
   if (act === 'athNote') { UI.athView = 'note'; if (!UI.go) UI.go = 'reply'; setTab('ath'); }
-  if (act === 'ratioSave') { const v = Math.round((+$('#ratioIn').value || 1.5) * 10) / 10; JS.d.ratio = Math.min(3, Math.max(1.1, v)); saveSet(); LOAD = null; renderAth(); toast(`⚠ の目安を ×${JS.d.ratio} にしました`); }
+  if (act === 'ratioSave') { const v = Math.round((+$('#ratioIn').value || 1.5) * 10) / 10; JU.local('⚠ の目安を直しました', 'ratio', () => JS.d.ratio, (x) => { JS.d.ratio = x; saveSet(); LOAD = null; }, () => { JS.d.ratio = Math.min(3, Math.max(1.1, v)); }); saveSet(); LOAD = null; renderAth(); toast(`⚠ の目安を ×${JS.d.ratio} にしました`); }
   // ふりかえる
   if (act === 'look') { UI.look = a.dataset.l; renderLook(); }
   if (act === 'mprev' || act === 'mnext') { const [y, m] = UI.month.split('-').map(Number); UI.month = ymd(new Date(y, m - 1 + (act === 'mprev' ? -1 : 1), 1)).slice(0, 7); renderCal(); }
@@ -1189,5 +1194,6 @@ document.addEventListener('visibilitychange', () => {
   if (q.get('cal') === 'year') UI.look = 'year';
   JR.ready().then(() => setTab(TABS.includes(t) ? t : OLD[t] || 'today')); }
 </script>
+<script src="undo.js"></script>
 </body>
 </html>
