@@ -571,7 +571,7 @@ const VAPID_PUBLIC='BChblwq2SoS3NVeX2FjxGFMSOeHKVrf0K7fiwRVWOb0NFEEOZW772YZGAr2d
 const ID_DOMAIN='players.judo-note.app';   // 柔道ノートと同じ ID でログインする
 const idToEmail=id=>`${id.trim().toLowerCase()}@${ID_DOMAIN}`;
 /* 通信は25秒で打ち切る（電波が弱いと「保存中…」のまま固まって見えるため） */
-function fetchT(url,opts={}){const c=new AbortController(),tm=setTimeout(()=>c.abort(),25000);
+function fetchT(url,opts={}){const c=new AbortController(),tm=setTimeout(()=>c.abort(),/\/functions\/v1\/my-schedule-ai/.test(String(url))?120000:25000);   // 12/17 AI の読み取りは 15〜40秒かかることがあるので2分まで待つ
   if(opts.signal){if(opts.signal.aborted)c.abort();else opts.signal.addEventListener('abort',()=>c.abort(),{once:true})}
   return fetch(url,{...opts,signal:c.signal}).finally(()=>clearTimeout(tm))}
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'my-schedule-auth'},global:{fetch:fetchT}});
@@ -1733,6 +1733,7 @@ function msRenderIn(){
     <div class="ms-thumbs" id="ms-thumbs"></div>
     <div class="fld"><span class="lb">${L('メッセージが来た日（「明日」「来週」の数え方に使います）','Date the message came (for “tomorrow”, “next week”)')}</span>
       <div class="chips"><button class="chip" data-act="msDay" data-v="" aria-pressed="${md0===today()}">${L(`今日 ${md(today())}`,`Today ${md(today())}`)}</button><button class="chip" data-act="msDay" data-v="${addDays(today(),-1)}" aria-pressed="${md0===addDays(today(),-1)}">${L(`きのう ${md(addDays(today(),-1))}`,`Yesterday ${md(addDays(today(),-1))}`)}</button><input type="date" id="ms-mdate" value="${md0}" style="width:auto"></div></div>
+    <div class="warnbox" id="ms-err" hidden></div>
     <div class="foot"><button class="btn block" data-act="msRead" id="ms-btn">${L('AI に読んでもらう','Read with AI')}</button><div class="hint" style="text-align:center" id="ms-left">${L('20〜40秒ほど','About 20–40 seconds')}${d.left!=null?L(` ・ 今日あと${d.left}回`,` · ${d.left} left today`):''}</div></div>`;
   msThumbs();
 }
@@ -1922,17 +1923,46 @@ async function msRead(){
   const d=F.msg;d.text=g('ms-text').value;msStore();msVoiceStop();
   if(!d.text.trim()&&!d.files.length){toast(L('メッセージを貼るか、写真を入れてください','Paste a message or add a photo'));return}
   if(d.up){toast(L('写真を送っています。少し待ってください','Still uploading the photo'));return}
-  const btn=g('ms-btn');btn.disabled=true;btn.textContent=L('AIが読み取り中…','AI is reading…');
+  const btn=g('ms-btn');btn.disabled=true;msErr('');
+  const t0=Date.now(),tick=()=>{if(g('ms-btn')&&btn.disabled)btn.textContent=L(`AIが読み取り中…（${Math.round((Date.now()-t0)/1000)}秒）`,`AI is reading… (${Math.round((Date.now()-t0)/1000)}s)`)};tick();const tk=setInterval(tick,1000);
   try{
+    if(!navigator.onLine)throw msE('offline');
     const {data,error}=await sb.functions.invoke('my-schedule-ai',{body:{mode:'message',text:d.text,paths:d.files.map(f=>f.path),today:today(),msgDate:d.msgDate||today(),homeTz:homeTz(),nowTz:VIEWTZ}});
-    if(error){let j={};try{j=await error.context.json()}catch(e){}if(j.left!=null)d.left=j.left;throw new Error(aiErr(j.error))}
+    if(error){
+      if(error.name==='FunctionsFetchError')throw msE(!navigator.onLine?'offline':Date.now()-t0>100000?'slow':'net');
+      if(error.name==='FunctionsRelayError')throw msE('server');
+      let j={};try{j=await error.context.json()}catch(e){}if(j.left!=null)d.left=j.left;throw msE(j.error||'server')}
     if(data.left!=null)d.left=data.left;
-    if(!(data.actions||[]).length)throw new Error(aiErr(data.error||'no_action'));
+    if(!(data.actions||[]).length)throw msE(data.error||'no_action');
     if(F.msg!==d)return;
     d.acts=data.actions.map(msPrep);
     msRenderOut();const sh=document.querySelector('.msgsheet');if(sh)sh.scrollTop=0;
-  }catch(e){if(F.msg===d)toast(L('読み取れませんでした','Couldn’t read it'),e.message)}
-  finally{if(F.msg===d&&g('ms-btn')){btn.disabled=false;btn.textContent=d.acts?L('もう一度読む','Read again'):L('AI に読んでもらう','Read with AI');const lf=g('ms-left');if(lf)lf.textContent=L('20〜40秒ほど','About 20–40 seconds')+(d.left!=null?L(` ・ 今日あと${d.left}回`,` · ${d.left} left today`):'')}}
+  }catch(e){console.warn('msRead',e);if(F.msg===d)msErr(e.code?e.code:'net')}
+  finally{clearInterval(tk);if(F.msg===d&&g('ms-btn')){btn.disabled=false;btn.textContent=d.acts?L('もう一度読む','Read again'):L('AI に読んでもらう','Read with AI');const lf=g('ms-left');if(lf)lf.textContent=L('20〜40秒ほど','About 20–40 seconds')+(d.left!=null?L(` ・ 今日あと${d.left}回`,` · ${d.left} left today`):'')}}
+}
+const msE=code=>Object.assign(new Error(code),{code});
+const MS_ERR=()=>({
+  slow:[L('AI の返事が2分たっても来ませんでした','AI took too long (over 2 minutes)'),L('文がとても長いか、写真が多いと起きます。文を短くするか、写真を減らして、もう一度「AI に読んでもらう」を押してください。','Shorten the text or use fewer photos, then tap “Read with AI” again.')],
+  net:[L('途中で通信が切れました','The connection dropped'),L('電波のよい所で、もう一度「AI に読んでもらう」を押してください。書いた文はそのまま残っています。','Move to a better signal and tap again. Your text is kept.')],
+  offline:[L('インターネットにつながっていません','You’re offline'),L('Wi-Fi か電波を確かめてから、もう一度押してください。書いた文はそのまま残っています。','Check Wi-Fi or signal, then tap again. Your text is kept.')],
+  server:[L('サーバーの調子が悪いようです','The server had a problem'),L('1〜2分待って、もう一度押してください。続くときは担当に知らせてください。','Wait a minute and try again.')],
+  daily_limit:[L('今日はもう30回読みました（使いすぎ止め）','You’ve used today’s 30 reads (safety limit)'),L('シアトルの日付が変わると、また使えます。それまでは「＋ 予定」から手で入れてください。','It resets at midnight Seattle time. Until then, add it by hand.')],
+  no_action:[L('予定の話が見つかりませんでした','No schedule change found'),L('日付や時刻が書いてある文か確かめてください。何も入っていません。','Check the message has a date or time. Nothing was saved.')],
+  'not signed in':[L('ログインが切れています','You’re signed out'),L('一度アプリを開き直して、ログインし直してください。書いた文はそのまま残っています。','Reopen the app and sign in again. Your text is kept.')],
+  'coach only':[L('コーチの ID でログインしてください','Sign in with a coach ID'),''],
+  no_key:[L('AI の鍵（API キー）が入っていません','The AI key isn’t set up'),L('担当に知らせてください。','Please tell the developer.')],
+  bad_key:[L('AI の鍵（API キー）が使えなくなっています','The AI key no longer works'),L('担当に知らせてください（鍵の入れかえが必要です）。','Please tell the developer.')],
+  busy:[L('AI が混み合っています','AI is busy'),L('1〜2分待って、もう一度押してください。','Wait a minute and try again.')],
+  too_many:[L('予定が多すぎて読み切れませんでした','Too many items at once'),L('文を半分ずつに分けて入れてください。','Split the message in two.')],
+  refused:[L('この内容は AI が読めませんでした','AI couldn’t process this'),L('文を少し短くするか、スクショではなく文を貼ってみてください。','Try shorter text, or paste text instead of a screenshot.')],
+  empty:[L('中身が空です','Nothing to read'),L('メッセージを貼るか、写真を入れてください。','Paste a message or add a photo.')],
+  'file not found':[L('写真が見つかりませんでした','Photo not found'),L('写真を ✕ で外して、もう一度入れてください。','Remove the photo and add it again.')],
+});
+function msErr(code){
+  const box=g('ms-err');if(!box)return;
+  if(!code){box.hidden=true;box.innerHTML='';return}
+  const [what,how]=MS_ERR()[code]||[L('読み取れませんでした','Couldn’t read it'),L('もう一度押してください。続くときは担当に知らせてください。','Please try again.')+` (${esc(code)})`];
+  box.innerHTML=`<b>⚠ ${what}</b>${how?`<br>${how}`:''}`;box.hidden=false;box.scrollIntoView?.({block:'nearest'});
 }
 let MS_UNDO=null;
 function msApply(){
