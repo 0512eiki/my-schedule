@@ -226,7 +226,7 @@ body:has(main.tab-home) nav.side .btn.ghost,body:has(main.tab-home) nav.side .ge
 .bd-leg{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
 .bd-leg .lg{display:inline-flex;align-items:center;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;color:#fff;background:var(--c);white-space:nowrap}
 @media (min-width:700px){.bd-box{max-height:158px}.bd-today{overflow-y:auto}.bd-row .w small{display:inline;margin-left:8px}.bd-tlist.one .bd-tr{padding:2px 0}.bd-tlist.one .dt{display:flex;gap:2px;justify-content:center;align-items:baseline;padding:2px 0;font-size:12px}.bd-tlist.one .dt small{display:inline;font-size:10px}.bd-tlist.one .bd-tr{grid-template-columns:86px minmax(0,1fr) auto}.bd-tlist.one .nm small{display:inline;margin-left:6px}.bd-tlist.one{grid-template-columns:1fr}.bd-tlist.one .bd-tr:nth-child(2){border-top:1px dashed color-mix(in srgb,var(--tou) 25%,transparent)}}
-@media (min-width:900px){main:has(.bd) section.card>.vbar:first-child{padding-right:46px}main:has(.bd) header.top{display:none}main:has(.bd){padding-block:14px 12px}main:has(.bd) section.card{padding:10px 14px}}
+@media (min-width:900px){main:not(.tab-home) .notice{margin-right:52px}main:has(.bd) section.card>.vbar:first-child{padding-right:46px}main:has(.bd) header.top{display:none}main:has(.bd){padding-block:14px 12px}main:has(.bd) section.card{padding:10px 14px}}
 @media (min-width:700px) and (max-width:899px){.bd{grid-template-columns:minmax(0,220px) minmax(0,1fr);grid-template-areas:"next today" "tour tour" "month month"}}
 @media (max-width:699px){
   .bd{grid-template-columns:minmax(0,1fr);grid-template-areas:"today" "month" "tour"}
@@ -237,6 +237,7 @@ body:has(main.tab-home) nav.side .btn.ghost,body:has(main.tab-home) nav.side .ge
   .bd-bar{height:7px}.bd-bar.st{margin-right:-1px}.bd-bar.mid{margin:0 -1px}.bd-bar.en{margin-left:-1px}
   .bd-c .n{font-size:12px;padding:0 4px}.bd-c .tl{display:none}.bd-chip .bd-pm,.bd-chip i{display:none}
 }
+.tzm{font-size:.85em;margin-left:3px;font-style:normal}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
 .legend span{display:flex;align-items:center;gap:5px}
 
@@ -549,14 +550,22 @@ function utcToZ(ms,tz){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US
   return {date:`${p.year}-${p.month}-${p.day}`,time:`${pad(+p.hour%24)}:${p.minute}`}}
 function convTz(o,from,to){if(!o.time||o.allDay||!from||!to||from===to)return o;try{const r=utcToZ(zToUtc(o.date,o.time,from),to);return {...o,date:r.date,time:r.time}}catch(e){return o}}
 const homeTz=()=>S.settings.homeTz||VIEWTZ;
+/* 12/17 本人：日本にいるのは 1/3 まで。1/3 までの時刻つきの予定は「シアトルの時刻か日本の時刻か」を入れるときに選ぶ。1/4 からはシアトルの時刻だけ */
+const TRIP_DEFAULT={tz:'Asia/Tokyo',until:'2027-01-03'};
+const trip=()=>S.settings.trip||TRIP_DEFAULT;
+const tripAsk=d=>{const t=trip();return !!(t&&t.until&&d&&d<=t.until&&today()<=t.until&&t.tz!==homeTz())};
+const tzFlag=tz=>tz==='Asia/Tokyo'?'🇯🇵':tz==='America/Los_Angeles'?'🇺🇸':'🌐';
+const tzName=tz=>tz==='Asia/Tokyo'?L('日本','Japan'):tz==='America/Los_Angeles'?L('シアトル','Seattle'):tzCity(tz);
+const tzMark=o=>o&&o.time&&!o.allDay&&o.tz&&o.tz!==homeTz()?`<span class="tzm" title="${esc(tzName(o.tz))}">${tzFlag(o.tz)}</span>`:'';
+const absMs=(o,d,min)=>{try{return zToUtc(d,fromMin(min),o.tz||homeTz())}catch(e){return 0}};
 const tzCity=tz=>String(tz||'').split('/').pop().replace(/_/g,' ');
 const awayFromHome=()=>homeTz()!==VIEWTZ;
 const TZK=['lesson','event'];
 function itemsMap(st){
   const m=new Map([['settings|main',JSON.stringify(st.settings)]]);
   KINDS.forEach(([arr,k])=>st[arr].forEach(o=>{
-    if(TZK.includes(k)&&o.time&&!o.allDay&&!o.tz)o.tz=VIEWTZ;   // 新しく入れた予定は、いま居る時間帯で入れたもの
-    m.set(`${k}|${o.id}`,JSON.stringify(TZK.includes(k)?convTz(o,VIEWTZ,o.tz):o));
+    if(TZK.includes(k)&&o.time&&!o.allDay&&!o.tz)o.tz=st.settings.homeTz||VIEWTZ;   // 12/17 時間帯を選ばずに入れた予定は、ふだんの時間帯（シアトル）
+    m.set(`${k}|${o.id}`,JSON.stringify(o));
   }));
   return m;
 }
@@ -565,7 +574,7 @@ function fromRows(rows){
   rows.forEach(r=>{if(r.kind==='settings')st.settings={...defaultSettings(),...r.data}});
   if(!st.settings.homeTz)st.settings.homeTz=st.settings.tz||VIEWTZ;
   rows.forEach(r=>{if(r.kind==='settings')return;const a=KINDS.find(x=>x[1]===r.kind);if(!a)return;
-    let o=r.data;if(TZK.includes(r.kind)&&o.time&&!o.allDay){o={...o,tz:o.tz||st.settings.homeTz};o=convTz(o,o.tz,VIEWTZ)}
+    let o=r.data;if(TZK.includes(r.kind)&&o.time&&!o.allDay)o={...o,tz:o.tz||st.settings.homeTz};   // 12/17 入れたときの時刻のまま出す（場所で動かさない）
     st[a[0]].push(o)});
   return st;
 }
@@ -574,7 +583,7 @@ const rowsOfMap=m=>[...m].map(([k,v])=>{const i=k.indexOf('|');return {kind:k.sl
 function checkTzChange(){
   const now=deviceTz();if(now===VIEWTZ||!LOADED)return false;
   const rows=rowsOfMap(itemsMap(S));VIEWTZ=now;S=fromRows(rows);
-  toast(L(`🌐 時間帯が ${tzCity(now)} になりました`,`🌐 Time zone is now ${tzCity(now)}`),L('予定をこの場所の時刻で表示しています','Showing your schedule in local time'));
+  toast(L(`🌐 時間帯が ${tzCity(now)} になりました`,`🌐 Time zone is now ${tzCity(now)}`),L('予定の時刻はそのまま（入れたときの時刻）です','Event times stay as entered'));
   return true;
 }
 /* この端末にも控えを置く（電波がなくても開けるように・すぐ表示できるように） */
@@ -756,7 +765,7 @@ function render(){
   const v={home,cal,stu:UI.sid?stuDetail:stuList,money:moneyView}[UI.tab]();
   g('main').className='tab-'+UI.tab;
   const xh=UI.tab!=='home';
-  const tzb=awayFromHome()&&(UI.tab==='home'||UI.tab==='cal')?`<div class="notice"><span>🌐 ${L(`いまは <b>${esc(tzCity(VIEWTZ))}</b> の時刻で表示しています（ふだんは ${esc(tzCity(homeTz()))}）`,`Showing <b>${esc(tzCity(VIEWTZ))}</b> local time (home: ${esc(tzCity(homeTz()))})`)}</span></div>`:'';
+  const tzb=awayFromHome()&&(UI.tab==='home'||UI.tab==='cal')?`<div class="notice"><span>🌐 ${L(`予定は入れたときの時刻のまま出しています（ふだんは <b>${esc(tzName(homeTz()))}</b> の時刻）。${tzFlag(trip().tz)} の印は ${esc(tzName(trip().tz))} の時刻の予定です。`,`Times are shown as entered (usually <b>${esc(tzName(homeTz()))}</b> time). ${tzFlag(trip().tz)} = ${esc(tzName(trip().tz))} time.`)}</span></div>`:'';
   g('main').innerHTML=`<header class="top ${xh?'withx':''}">${brand()}<button class="gear" data-act="settings">${L('設定','Settings')}</button></header>${tzb}${xh?`<button class="xhome" data-act="goHome" aria-label="${L('ホームに戻る','Back to Home')}">✕</button>`:''}<div class="sync" id="sync"></div>${v}`;
   if(UI.slide){const el=document.querySelector(`[data-swipe="${UI.slide.k}"]`);if(el)el.classList.add(UI.slide.d>0?'slide-l':'slide-r');UI.slide=null}
   updSync();
@@ -796,7 +805,7 @@ function lessonRow(l,showDate=true,onlySid=null){
   else sub=(l.waza.length?l.waza.map(tWaza).join(L('・',', ')):'')+(l.content?` ｜ ${l.content}`:'');
   const pair=!onlySid&&grp.length>1;
   return `<button class="row" data-act="openLesson" data-id="${l.id}">
-    <div class="when">${showDate?`<b>${md(l.date)}</b><span>${dow(l.date)} ${l.time}</span>`:`<b>${l.time}</b><span>${l.dur}${L('分',' min')}</span>`}</div>
+    <div class="when">${showDate?`<b>${md(l.date)}</b><span>${dow(l.date)} ${l.time}${tzMark(l)}</span>`:`<b>${l.time}${tzMark(l)}</b><span>${l.dur}${L('分',' min')}</span>`}</div>
     <div class="what"><div class="nm" style="${l.status==='cancelled'?'color:var(--muted)':''}"><i class="dot" style="background:${s.color}"></i>${esc(onlySid?s.name:names(grp))}${l.gid?`<span class="type">${L('ペア','Pair')}</span>`:''}</div><div class="sub">${esc(sub)||L('内容はまだ書いていません','No notes yet')}</div></div>
     <div class="pills">${clashEvents(l).length?`<span class="pill clash">⚠ ${L('重なり','Clash')}</span>`:''}${pair&&l.status==='planned'&&grp.every(x=>x.pay.mode==='per'&&!x.pay.paid)?`<span class="pill plan">${L('予定','Scheduled')} ${money(grp.reduce((a,x)=>a+ +x.pay.amount,0))}</span>`:(pair?grp:[l]).map(x=>pair&&x.status!=='planned'&&x.status!=='cancelled'?payPill(x).replace('">','">'+esc(shortName(stu(x.sid).name))+' '):payPill(x)).filter((v,i,a)=>a.indexOf(v)===i).join('')}</div></button>`;
 }
@@ -852,7 +861,7 @@ const timeRange=it=>it.allDay?L('終日','All day'):`${fromMin(it.start)}–${fr
 function eventRow(e,showDate){
   const c=evtColor(e.type), ad=L('終日','All day');
   return `<button class="row" data-act="openEvent" data-id="${e.id}">
-    <div class="when">${showDate?`<b>${md(e.date)}</b><span>${dow(e.date)} ${e.allDay?ad:e.time}</span>`:`<b>${e.allDay?ad:e.time}</b><span>${e.allDay?'':e.dur+L('分',' min')}</span>`}</div>
+    <div class="when">${showDate?`<b>${md(e.date)}</b><span>${dow(e.date)} ${e.allDay?ad:e.time}${tzMark(e)}</span>`:`<b>${e.allDay?ad:e.time}${tzMark(e)}</b><span>${e.allDay?'':e.dur+L('分',' min')}</span>`}</div>
     <div class="what"><div class="nm"><i class="dot" style="background:${c}"></i>${esc(e.title)}${e.info?`<span class="type">${L('まとめ','info')}</span>`:''}${e.seriesId?'<span class="type" style="color:var(--muted)">↻</span>':''}</div><div class="sub">${esc([e.allDay&&e.edate?`〜${md(e.edate)}`:'',e.place,e.memo].filter(Boolean).join(' ｜ '))||(e.allDay?ad:`${e.time}–${fromMin(toMin(e.time)+e.dur)}`)}</div></div>
     <span class="pill evt" style="--c:${c}">${evtName(e.type)}</span></button>`;
 }
@@ -908,12 +917,14 @@ const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
 function bdLeft(mins){if(mins<60)return L(`あと ${mins}分`,`in ${mins} min`);const h=Math.floor(mins/60),m=mins%60;return L(`あと ${h}時間${m?m+'分':''}`,`in ${h}h${m?' '+m+'m':''}`)}
 // 次の予定（今日のこれから→明日以降。終日とキャンセルはのぞく）
 function bdNext(){
-  const t=today(), nm=nowMin();
-  for(let i=0;i<60;i++){const d=addDays(t,i);
-    const it=bdItems(d).find(x=>!x.allDay&&!x.cx&&(i>0||x.start>nm));
-    if(it)return {it,d,i,left:i===0?bdLeft(it.start-nm):i===1?L(`明日 ${fromMin(it.start)}`,`Tomorrow ${fromMin(it.start)}`):L(`${i}日後`,`in ${i} days`)};
+  const t=today(), now=Date.now();let best=null;
+  for(let i=-1;i<60;i++){const d=addDays(t,i);
+    bdItems(d).forEach(x=>{if(x.allDay||x.cx)return;const a=absMs(x.o,d,x.start);if(a>now&&(!best||a<best.a))best={it:x,d,a}});
+    if(best&&i>=1&&best.d<addDays(t,i-1))break;
   }
-  return null;
+  if(!best)return null;
+  const mins=Math.round((best.a-now)/60000), i=dayDiff(t,best.d);
+  return {...best,i,left:mins<24*60?bdLeft(mins):i<=1?L(`明日 ${fromMin(best.it.start)}`,`Tomorrow ${fromMin(best.it.start)}`):L(`${i}日後`,`in ${i} days`)};
 }
 function bdMonth(){
   const [y,m]=UI.cal.split('-').map(Number), t=today();
@@ -925,20 +936,21 @@ function bdMonth(){
     // 何日か続く大会は、ますをまたぐ1本の帯（週の始まりと最初の日だけ名前）
     const bars=its.filter(i=>i.allDay).map(i=>{const e=i.o, s=d===e.date||g0===0, en=!e.edate||d===e.edate||g0===6;
       return `<div class="bd-bar ${s?'st':'mid'} ${en?'en':''} ${i.cx?'bd-x':''}" style="--c:${bdCol(i)}">${s?esc(i.label):'&nbsp;'}</div>`}).join('');
-    const chips=its.filter(i=>!i.allDay).map(i=>`<div class="bd-chip ${i.cx?'bd-x':''} ${bdUnrec(i,d)?'bd-unrec':''}" style="--c:${bdCol(i)}"><i>${fromMin(i.start).replace(/:00$/,'')}</i>${esc(i.kind==='event'&&i.o.type==='practice'&&!i.cx?L('練習','Practice'):bdLabel(i))}${bdPay(i)}</div>`).join('');
+    const chips=its.filter(i=>!i.allDay).map(i=>`<div class="bd-chip ${i.cx?'bd-x':''} ${bdUnrec(i,d)?'bd-unrec':''}" style="--c:${bdCol(i)}"><i>${fromMin(i.start).replace(/:00$/,'')}${tzMark(i.o)}</i>${esc(i.kind==='event'&&i.o.type==='practice'&&!i.cx?L('練習','Practice'):bdLabel(i))}${bdPay(i)}</div>`).join('');
     h+=`<button class="bd-c ${out?'out':''} ${g0===0?'sun':g0===6?'sat':''} ${d===t?'today':''} ${d<t&&!out?'past':''}" data-act="bday" data-v="${d}" aria-label="${dl(d)} ${its.length}"><span class="n"><b>${x.getDate()}</b>${d===t?`<span class="tl" style="font-size:11px">${L('今日','Today')}</span>`:''}</span>${bars}${chips}</button>`;
   }
   return `<div class="bd-month" id="bdm" data-swipe="cal" style="--rows:${rows}">${h}</div>`;
 }
 function boardView(){
   const t=today(), nm=nowMin(), nx=bdNext();
-  const nextBox=nx?`<button class="bd-box bd-next" ${bdAct(nx.it)}><div class="lab">⏰ ${L('次の予定','Up next')}${nx.i?` ・ ${dl(nx.d)}`:''}</div><div class="who">${fromMin(nx.it.start)} ${esc(bdLabel(nx.it))}</div><div class="sub">${nx.it.kind==='lesson'?L('レッスン','Lesson'):esc(evtName(nx.it.o.type))}${bdPay(nx.it,true).replace(/<[^>]+>/g,'')?' ・ '+bdPay(nx.it,true).replace(/<[^>]+>/g,''):''}</div><span class="cd">${nx.left}</span></button>`
+  const nextBox=nx?`<button class="bd-box bd-next" ${bdAct(nx.it)}><div class="lab">⏰ ${L('次の予定','Up next')}${nx.i?` ・ ${dl(nx.d)}`:''}</div><div class="who">${fromMin(nx.it.start)}${tzMark(nx.it.o)} ${esc(bdLabel(nx.it))}</div><div class="sub">${nx.it.kind==='lesson'?L('レッスン','Lesson'):esc(evtName(nx.it.o.type))}${bdPay(nx.it,true).replace(/<[^>]+>/g,'')?' ・ '+bdPay(nx.it,true).replace(/<[^>]+>/g,''):''}</div><span class="cd">${nx.left}</span></button>`
     :`<div class="bd-box bd-next"><div class="lab">⏰ ${L('次の予定','Up next')}</div><div class="sub" style="margin-top:6px">${L('しばらく予定はありません','Nothing coming up')}</div></div>`;
   const tod=bdItems(t);let rows='',put=false;
   tod.forEach(it=>{
-    if(!put&&!it.allDay&&it.start>nm){rows+=`<div class="bd-now">${L('いま','Now')} ${fromMin(nm)}${nx&&nx.i===0?` ・ ${L('次まで','next')} ${nx.left}`:''}</div>`;put=true}
-    const done=!it.allDay&&it.end<=nm;
-    rows+=`<button class="bd-row ${done?'done':''} ${it.cx?'cx':''}" ${bdAct(it)}><div class="t">${it.allDay?L('終日','All day'):fromMin(it.start)}</div><div class="k ${it.cx?'bd-x':''}" style="background:${bdCol(it)}"></div><div class="w">${esc(bdLabel(it))}${bdPay(it,true).replace('bd-pm ok','bd-pm ok" style="color:var(--paid)')}<small>${it.allDay?esc(evtName(it.o.type)):`〜${fromMin(it.end)} ・ ${it.kind==='lesson'?(it.cx?cxWord(it.o):L('レッスン','Lesson')):esc(evtName(it.o.type))}`}</small></div></button>`});
+    const st=it.allDay?0:absMs(it.o,t,it.start), en=it.allDay?0:absMs(it.o,t,it.end), nowA=Date.now();
+    if(!put&&!it.allDay&&st>nowA){rows+=`<div class="bd-now">${L('いま','Now')} ${fromMin(nm)}${nx&&nx.i===0?` ・ ${L('次まで','next')} ${nx.left}`:''}</div>`;put=true}
+    const done=!it.allDay&&en<=nowA;
+    rows+=`<button class="bd-row ${done?'done':''} ${it.cx?'cx':''}" ${bdAct(it)}><div class="t">${it.allDay?L('終日','All day'):fromMin(it.start)+tzMark(it.o)}</div><div class="k ${it.cx?'bd-x':''}" style="background:${bdCol(it)}"></div><div class="w">${esc(bdLabel(it))}${bdPay(it,true).replace('bd-pm ok','bd-pm ok" style="color:var(--paid)')}<small>${it.allDay?esc(evtName(it.o.type)):`〜${fromMin(it.end)} ・ ${it.kind==='lesson'?(it.cx?cxWord(it.o):L('レッスン','Lesson')):esc(evtName(it.o.type))}`}</small></div></button>`});
   if(!put&&tod.length)rows+=`<div class="bd-now">${L('いま','Now')} ${fromMin(nm)}</div>`;
   const todayBox=`<div class="bd-box bd-today"><h4>⭐ ${L('今日','Today')} <small>${dl(t)}</small></h4>${nx?`<div class="bd-nextline">⏰ ${L('次は','Next:')} ${nx.i?dl(nx.d)+' ':''}${fromMin(nx.it.start)} ${esc(bdLabel(nx.it))}（${nx.left}）</div>`:''}${rows||`<div class="empty">${L('今日の予定はありません。','Nothing scheduled today.')}</div>`}</div>`;
   const tours=S.events.filter(e=>['match','seminar','exam'].includes(e.type)&&(e.edate||e.date)>=t&&!e.deadline).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,innerWidth<700?5:6);
@@ -975,7 +987,7 @@ function layout(items){
 }
 function blk(it){
   const top=it.start*HOUR/60, h=Math.max(20,(it.end-it.start)*HOUR/60-2);
-  return `<button class="blk ${it.cls}" style="top:${top}px;height:${h}px;left:calc(${it.col/it.n*100}% + 1px);width:calc(${100/it.n}% - 3px);${it.c?`--c:${it.c}`:''}" data-act="${it.kind==='lesson'?'openLesson':'openEvent'}" data-id="${it.o.id}">${esc(it.label)}${it.kind==='lesson'&&it.o.gid?L(' (ペア)',' (pair)'):''}<small>${timeRange(it)}${it.kind==='lesson'?lessonMoneyTag(it.o):''}</small></button>`;
+  return `<button class="blk ${it.cls}" style="top:${top}px;height:${h}px;left:calc(${it.col/it.n*100}% + 1px);width:calc(${100/it.n}% - 3px);${it.c?`--c:${it.c}`:''}" data-act="${it.kind==='lesson'?'openLesson':'openEvent'}" data-id="${it.o.id}">${esc(it.label)}${it.kind==='lesson'&&it.o.gid?L(' (ペア)',' (pair)'):''}<small>${timeRange(it)}${tzMark(it.o)}${it.kind==='lesson'?lessonMoneyTag(it.o):''}</small></button>`;
 }
 function lessonMoneyTag(l){
   if(l.status==='cancelled')return '';
@@ -1207,7 +1219,7 @@ function lessonForm(l,preset={}){
     <div class="two"><div class="fld"><label for="f-date">${L('日付','Date')}</label><input type="date" id="f-date" value="${base.date}"></div>
     <div class="fld"><span class="lb">${L('時間','Time')}</span><div class="trow">${timeSel('f-st',base.time)}<span class="arrow">→</span>${timeSel('f-en',fromMin(toMin(base.time)+base.dur))}</div></div></div>
     ${durChips('f',base.dur)}
-    ${tzNote(l)}
+    ${tzPick(l,'f')}
     <div class="fld"><label for="f-place">${L('場所','Location')}</label><input id="f-place" maxlength="120" value="${esc(base.place||'')}" placeholder="${L('例：WJA道場','e.g. WJA Dojo')}"></div>
     <div class="fld"><label for="f-plan">${L('この日にやる予定','Plan for this lesson')}</label><textarea id="f-plan" maxlength="2000" style="min-height:60px" placeholder="${L('予定を入れるときに書いておくと、当日ここに出ます','Write it when scheduling and it shows up here on the day')}">${esc(base.plan)}</textarea></div>
     <div id="f-todos"></div>
@@ -1286,6 +1298,7 @@ function saveLesson(as,scope){
   for(const sid of F.sids){const P=F.pay[sid];if(P.mode==='ticket'&&!P.pid){toast(L(`${stu(sid).name}：回数券を選んでください`,`${stu(sid).name}: pick a pack`),L('または「支払い済み／未払い」に切り替えてください','or switch to Paid / Unpaid'));return}}
   const date=g('f-date').value||today(), time=readT('f-st'), dur=durOf('f');
   if(dur<=0){toast(L('終了の時刻を開始より後にしてください','End time must be after the start'));return}
+  const tz=tzForSave('f',date,false);if(tz===null)return;
   const place=g('f-place').value.trim();
   const first=byId(Object.values(F.ids)[0]);
   const later=first?laterLessons(Object.values(F.ids)):[];
@@ -1296,7 +1309,7 @@ function saveLesson(as,scope){
   const shift=first?dayDiff(first.date,date):0;
   const gid=F.sids.length>1?(F.gid||uid()):null;
   Object.entries(F.ids).forEach(([sid,id])=>{if(!F.sids.includes(sid))S.lessons=S.lessons.filter(l=>l.id!==id)});
-  const shared={date,time,dur,status,gid,place,waza:[...F.waza],content:onlyPrefix(g('f-content').value)?'':g('f-content').value.trim(),next:g('f-next').value.trim(),plan:g('f-plan').value.trim()};
+  const shared={date,time,tz,dur,status,gid,place,waza:[...F.waza],content:onlyPrefix(g('f-content').value)?'':g('f-content').value.trim(),next:g('f-next').value.trim(),plan:g('f-plan').value.trim()};
   const saved=[];
   F.sids.forEach(sid=>{
     const id=F.ids[sid]||uid(), old=byId(id);
@@ -1307,12 +1320,12 @@ function saveLesson(as,scope){
     saved.push(rec);
     if(status==='done')(stu(sid).todos||[]).forEach(t=>{if(F.todo.has(t.id)){t.done=true;t.doneOn=date}});
   });
-  if(scope==='after')later.flatMap(group).forEach(x=>{if(x.status!=='planned')return;x.date=addDays(x.date,shift);x.time=time;x.dur=dur;x.place=place;
+  if(scope==='after')later.flatMap(group).forEach(x=>{if(x.status!=='planned')return;x.date=addDays(x.date,shift);x.time=time;x.tz=tzOn(x.date,tz);x.dur=dur;x.place=place;
     if(x.pay.mode==='per'&&!x.pay.paid){if(amtChanged.includes(x.sid))x.pay.amount=+F.pay[x.sid].amount;else if(durChanged)x.pay.amount=priceFor(x.sid,dur,group(x).length)}});
   let booked='';
   if(g('f-book')?.checked&&g('f-bdate').value){
     const bd=g('f-bdate').value, bg=F.sids.length>1?uid():null;
-    F.sids.forEach(sid=>S.lessons.push({id:uid(),sid,gid:bg,date:bd,time:readT('f-bt'),place:shared.place,dur,status:'planned',waza:[],content:'',next:'',plan:shared.next,pay:defaultPay(sid,F.sids.length,dur),cancel:null,from:null}));
+    F.sids.forEach(sid=>S.lessons.push({id:uid(),sid,gid:bg,date:bd,time:readT('f-bt'),tz:tzOn(bd,tz),place:shared.place,dur,status:'planned',waza:[],content:'',next:'',plan:shared.next,pay:defaultPay(sid,F.sids.length,dur),cancel:null,from:null}));
     booked=L(`次回 ${dl(bd)} を予約しました`,`Next lesson booked: ${dl(bd)}`);
   }
   const r=saved[0];
@@ -1370,12 +1383,27 @@ function recentPlaces(){
   return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
 }
 /* 予定の画面：いま居る場所と違う時間帯で入れた予定なら、元の時刻も出す */
-function tzNote(o){
-  const parts=[];
-  if(o&&o.tz&&o.tz!==VIEWTZ&&o.time&&!o.allDay){const r=convTz(o,VIEWTZ,o.tz);parts.push(L(`入れたときの時刻：${md(r.date)} ${r.time}（${tzCity(o.tz)}）`,`Originally ${md(r.date)} ${r.time} (${tzCity(o.tz)})`))}
-  if(awayFromHome())parts.push(L(`時刻は ${tzCity(VIEWTZ)} の時刻です`,`Times are in ${tzCity(VIEWTZ)} time`));
-  return parts.length?`<div class="hint" style="margin:-6px 0 12px">🌐 ${parts.map(esc).join(' ・ ')}</div>`:'';
+// 時刻の時間帯を選ぶ欄（1/3 までの日だけ出す）。F.tz＝選んだ時間帯（まだなら null）
+function tzPick(o,P){
+  F.tz=o&&o.time&&!o.allDay&&o.tz?o.tz:null;
+  setTimeout(()=>updTzBox(P));   // 画面ができてから、出すか決める
+  return `<div class="fld tzbox" id="${P}-tzbox" hidden><span class="lb">🌐 ${L(`この時刻は？（${md(trip().until)}までの予定）`,`Which time? (until ${md(trip().until)})`)}</span><div class="chips">${[homeTz(),trip().tz].map(tz=>`<button class="chip tzchip" data-act="tzSel" data-p="${P}" data-v="${tz}" aria-pressed="false">${tzFlag(tz)} ${L(`${tzName(tz)}の時刻`,`${tzName(tz)} time`)}</button>`).join('')}</div><div class="hint" id="${P}-tzhint"></div></div>`;
 }
+function updTzBox(P){
+  const box=g(P+'-tzbox');if(!box)return;
+  const d=g(P==='e'?'e-date':'f-date')?.value||today(), allDay=P==='e'&&g('e-allday')?.checked&&F.e?.tab!=='lesson';
+  box.hidden=!tripAsk(d)||allDay;
+  box.querySelectorAll('.tzchip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===F.tz));
+  const h=g(P+'-tzhint');if(h)h.textContent=F.tz?'':L('どちらか選んでください（選ぶまで保存できません）','Pick one (needed to save)');
+}
+// 保存するときの時間帯。1/3 までの日は選んだ方（選んでいなければ止める）、1/4 からはシアトルだけ
+function tzForSave(P,d,allDay){
+  if(allDay)return '';
+  if(!tripAsk(d))return homeTz();
+  if(!F.tz){toast(L('シアトルの時刻か日本の時刻かを選んでください','Pick Seattle or Japan time'),L(`${md(trip().until)}までの予定は、どちらの時刻か選びます`,`Needed for events until ${md(trip().until)}`));g(P+'-tzbox')?.scrollIntoView({block:'center'});return null}
+  return F.tz;
+}
+const tzOn=(d,tz)=>tripAsk(d)?tz:homeTz();
 function lastTimeOf(sid){const l=sortL(S.lessons.filter(x=>x.sid===sid&&x.status!=='cancelled')).pop();return l?l.time:null}
 function eventForm(o={}){
   const ev=o.ev;
@@ -1412,7 +1440,7 @@ function eventForm(o={}){
       <div id="e-edbox" class="drow"><span class="lb">${L('終わりの日（何日か続くとき）','Last day (multi-day)')}</span><input type="date" id="e-edate" value="${evx.edate||''}"></div>
       <div class="trow e-times">${timeSel('e-st',time)}<span class="arrow">→</span>${timeSel('e-en',fromMin(toMin(time)+F.tdur))}<span class="dlabel" id="e-dlabel"></span></div>
       <div class="chips e-times" id="e-durs">${DURS.map(d=>`<button class="chip" data-act="durPick" data-p="e" data-v="${d}" aria-pressed="${d===F.tdur}">${d}${L('分',' min')}</button>`).join('')}</div>
-      ${tzNote(ev)}
+      ${tzPick(ev,'e')}
       ${ev?(later.length?`<div class="hint">↻ ${L(`繰り返しの予定です（このあとに${later.length}件）。保存するときに、ほかの予定も変えるか聞きます。`,`Repeating event (${later.length} more after this). You’ll be asked whether to change the others when you save.`)}</div>`:''):`<div><span class="lb">${L('繰り返し','Repeat')}</span><div class="chips" style="margin-top:6px">${RP.map(([k,n])=>`<button class="chip" data-act="rpPick" data-v="${k}" aria-pressed="${k==='none'}">${n}</button>`).join('')}</div>
         <select id="rp" hidden>${RP.map(([k])=>`<option value="${k}">${k}</option>`).join('')}</select>
         <div id="rp-end" hidden style="margin-top:8px"><div class="drow"><select id="rp-mode" style="width:auto"><option value="count">${L('回数で終わる','Ends after')}</option><option value="until">${L('日付で終わる','Ends on')}</option></select>
@@ -1432,6 +1460,7 @@ function eventForm(o={}){
   refreshEv();
 }
 function refreshEv(){
+  updTzBox('e');
   const E=F.e, isL=E.tab==='lesson';
   document.querySelectorAll('.only-lesson').forEach(x=>x.hidden=!isL);
   document.querySelectorAll('.only-event').forEach(x=>x.hidden=isL);
@@ -1472,6 +1501,7 @@ function saveEvent(scope){
   const allDay=!isL&&g('e-allday').checked;
   const time=allDay?'':readT('e-st'), dur=allDay?0:durOf('e');
   if(!allDay&&dur<=0){toast(L('終了の時刻を開始より後にしてください','End time must be after the start'));return}
+  const tz=tzForSave('e',date,allDay);if(tz===null)return;
   const place=g('e-place').value.trim();
   const when=(d,t)=>`${dl(d)}${allDay?' '+L('終日','all day'):' '+t}`;
   if(E.ev){
@@ -1480,8 +1510,8 @@ function saveEvent(scope){
     if(scope===undefined&&later.length){askScope('save',later.length,sc=>saveEvent(sc));return}
     const edate=allDay&&g('e-edate').value>date?g('e-edate').value:'';
     const shift=dayDiff(E.ev.date,date), span=edate?dayDiff(date,edate):0;
-    Object.assign(E.ev,{title,type:E.type,date,time,dur,allDay,edate,place,memo:g('e-memo').value.trim()});
-    if(scope==='after')later.forEach(x=>{const nd=addDays(x.date,shift);Object.assign(x,{title,type:E.type,date:nd,time,dur,allDay,edate:span?addDays(nd,span):'',place,memo:E.ev.memo})});
+    Object.assign(E.ev,{title,type:E.type,date,time,tz,dur,allDay,edate,place,memo:g('e-memo').value.trim()});
+    if(scope==='after')later.forEach(x=>{const nd=addDays(x.date,shift);Object.assign(x,{title,type:E.type,date:nd,time,tz:allDay?'':tzOn(nd,tz),dur,allDay,edate:span?addDays(nd,span):'',place,memo:E.ev.memo})});
     run(()=>{save();closeSheet();render()},L('予定を保存しました','Event saved'),scope==='after'?L(`これ以降の ${later.length}件も変更しました`,`Also changed the ${later.length} following`):'').then(()=>checkClashAfter([E.ev.id,...(scope==='after'?later.map(x=>x.id):[])]));return;
   }
   const rule=g('rp').value, dates=repeatDates(date,rule,g('rp-mode').value,Math.max(1,+g('rp-count').value||1),g('rp-until').value);
@@ -1494,7 +1524,7 @@ function saveEvent(scope){
     dates.forEach((d,i)=>{
       const gid=n>1?uid():null;
       E.sids.forEach(sid=>{
-        const rec={id:uid(),sid,gid,seriesId:series,date:d,time,dur,place,status:'planned',waza:[],content:'',next:'',plan:i===0?plan:'',pay:defaultPay(sid,n,dur),cancel:null,from:null};
+        const rec={id:uid(),sid,gid,seriesId:series,date:d,time,tz:tzOn(d,tz),dur,place,status:'planned',waza:[],content:'',next:'',plan:i===0?plan:'',pay:defaultPay(sid,n,dur),cancel:null,from:null};
         S.lessons.push(rec);made.push(rec);
       });
     });
@@ -1503,7 +1533,7 @@ function saveEvent(scope){
     const title=g('e-title').value.trim()||evtName(E.type);
     const span=allDay&&g('e-edate').value>date?Math.round((parse(g('e-edate').value)-parse(date))/864e5):0;
     const newIds=[];
-    dates.forEach(d=>{const id=uid();newIds.push(id);const x={id,type:E.type,title,date:d,time,dur,allDay,edate:span?addDays(d,span):'',place,memo:g('e-memo').value.trim(),seriesId:series};if(E.pf){if(E.pf.info)x.info=E.pf.info;if(E.pf.files?.length)x.files=E.pf.files}S.events.push(x)});
+    dates.forEach(d=>{const id=uid();newIds.push(id);const x={id,type:E.type,title,date:d,time,tz:allDay?'':tzOn(d,tz),dur,allDay,edate:span?addDays(d,span):'',place,memo:g('e-memo').value.trim(),seriesId:series};if(E.pf){if(E.pf.info)x.info=E.pf.info;if(E.pf.files?.length)x.files=E.pf.files}S.events.push(x)});
     if(E.pf)(E.pf.info?.deadlines||[]).forEach((dl,i)=>{if(E.dlSel.has(i)&&/^\d{4}-\d{2}-\d{2}$/.test(dl.date))S.events.push({id:uid(),type:'other',title:`${dl.label}（${title}）`,date:dl.date,time:'',dur:0,allDay:true,edate:'',place:'',memo:'',seriesId:null,deadline:true,parent:newIds[0]})});
     run(()=>{save();closeSheet();UI.anchor=date;render()},L('予定を入れました','Event added'),`${title} · ${rep||when(date,time)}`).then(()=>checkClashAfter(newIds));
   }
@@ -2012,6 +2042,7 @@ document.addEventListener('click',e=>{
     case 'fMethod':F.pay[sid].method=v;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));break;
     case 'fMethodK':F.method=v;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));break;
     case 'saveLesson':saveLesson(b.dataset.as);break;
+    case 'tzSel':F.tz=v;updTzBox(b.dataset.p);break;
     case 'delLesson':{
       const base=Object.values(F.ids), first=byId(base[0]);
       const later=first&&first.status==='planned'?laterLessons(base):[];
@@ -2059,6 +2090,7 @@ document.addEventListener('change',e=>{
   if(id==='f-book'){g('f-bookbox').hidden=!e.target.checked;g('f-bookhint').hidden=!e.target.checked}
   if(id==='k-paid')g('k-mbox').hidden=!e.target.checked;
   if(id==='f-date'&&g('f-bdate'))g('f-bdate').value=addDays(e.target.value,7);
+  if(id==='f-date')updTzBox('f');
   const tm=id.match(/^(f|e)-(st|en)$/);
   if(tm){const P=tm[1];
     if(tm[2]==='st')setT(P+'-en',fromMin(toMin(readT(P+'-st'))+F.tdur));else F.tdur=durOf(P);
