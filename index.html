@@ -144,6 +144,30 @@ h3{font-family:var(--f-display);font-size:22px;margin:0;text-wrap:balance}
 .m{display:inline-block;width:10px;height:10px;border-radius:3px}
 .m.paid{background:var(--paid)} .m.due{background:var(--due)} .m.ticket{background:var(--accent)} .m.plan{box-shadow:inset 0 0 0 1.5px var(--plan)} .m.off{background:var(--line)}
 @media (min-width:700px){.cal .d{min-height:84px;padding:4px}.ev{font-size:11px;padding:1px 4px}.ev .t{display:inline}}
+/* 12/17 ホームの色（本人が選んだ A）：少し暗めのラベンダーの地＋黒＋ブルー（本人の好きな色）。ホームのときだけ */
+:root{--h-bg:#d3c7e6;--h-card:rgba(255,255,255,.78);--h-ink:#0d0d12;--h-muted:#4b4560;--h-line:#cfc3e6;--h-soft:#e9e2f5;--h-btn:#0d0d12;--h-btnink:#fff;--h-sidebtn:rgba(255,255,255,.6)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--h-bg:#16121f;--h-card:rgba(38,32,54,.88);--h-ink:#f2eefc;--h-muted:#a49cc0;--h-line:#2f2942;--h-soft:#231d33;--h-btn:#bfaef5;--h-btnink:#0d0d12;--h-sidebtn:#231d33}}
+:root[data-theme="dark"]{--h-bg:#16121f;--h-card:rgba(38,32,54,.88);--h-ink:#f2eefc;--h-muted:#a49cc0;--h-line:#2f2942;--h-soft:#231d33;--h-btn:#bfaef5;--h-btnink:#0d0d12;--h-sidebtn:#231d33}
+body:has(main.tab-home){background:var(--h-bg)}
+main.tab-home{--ink:var(--h-ink);--muted:var(--h-muted);--line:var(--h-line);--soft:var(--h-soft);--accent:#2f6bff;color:var(--h-ink)}
+main.tab-home section.card{background:var(--h-card);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:0;border-radius:18px;box-shadow:0 2px 0 rgba(13,13,18,.06)}
+main.tab-home h2{color:var(--h-ink);font-size:15px;letter-spacing:.04em;font-weight:900;justify-content:flex-start}
+main.tab-home h2::before{content:"";flex:none;width:5px;height:18px;border-radius:3px;background:#2f6bff;margin-right:2px}
+main.tab-home h2>button,main.tab-home h2>b{margin-left:auto}
+main.tab-home .kpi{border:0;border-radius:18px;padding:12px 16px}
+main.tab-home .kpi:nth-child(1){background:#0d0d12}main.tab-home .kpi:nth-child(1) span{color:#bfaef5}main.tab-home .kpi:nth-child(1) b{color:#fff}
+main.tab-home .kpi:nth-child(2){background:#2f6bff}main.tab-home .kpi:nth-child(2) span{color:#dfe7ff}main.tab-home .kpi:nth-child(2) b{color:#fff}
+main.tab-home .kpi:nth-child(3){background:#bfaef5}main.tab-home .kpi:nth-child(3) span{color:#3a2f5c}main.tab-home .kpi:nth-child(3) b{color:#c4152a}
+main.tab-home .kpi b{font-size:26px;font-weight:700}
+main.tab-home .when b{font-weight:800;color:var(--h-ink)}
+main.tab-home .btn.paid{background:#2f6bff;color:#fff}
+main.tab-home .btn.ghost,main.tab-home .gear{background:var(--h-btn);color:var(--h-btnink)}
+main.tab-home .vseg{background:var(--h-soft)}
+body:has(main.tab-home) nav.side{border-right-color:var(--h-line)}
+body:has(main.tab-home) nav.side .brand{color:var(--h-ink)}
+body:has(main.tab-home) nav.side button.nav[aria-current="true"]{background:var(--h-btn);color:var(--h-btnink)}
+body:has(main.tab-home) nav.side .btn{background:var(--h-btn);color:var(--h-btnink)}
+body:has(main.tab-home) nav.side .btn.ghost,body:has(main.tab-home) nav.side .gear{background:var(--h-sidebtn);color:var(--h-ink)}
 /* 12/15 色の月（本人が選んだ ②）：上に色の箱（次の予定・今日・大会）、下に月の表。種類で色を分ける */
 .bd{--les:#6b4fd8;--yel:#ffd84d;--tou:#e8641b;--nowc:#e5303a;display:grid;gap:10px;grid-template-columns:minmax(0,200px) minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"next today tour" "month month month"}
 .bd-box{border-radius:14px;border:3px solid;padding:8px 12px;min-width:0;overflow:hidden;background:var(--card)}
@@ -730,6 +754,7 @@ function render(){
   g('side').innerHTML=`${brand()}${nav}<button class="btn" data-act="newEvent">${L('＋ 予定を追加','＋ Add event')}</button><button class="btn ghost" data-act="newLesson" style="margin-top:8px">${L('＋ レッスンを記録','＋ Log a lesson')}</button><button class="gear" data-act="settings" style="margin-top:auto">${L('設定（料金・言語）','Settings (rates, language)')}</button>`;
   const prevTg=g('tgb');if(prevTg)UI.tgScroll=prevTg.scrollTop;
   const v={home,cal,stu:UI.sid?stuDetail:stuList,money:moneyView}[UI.tab]();
+  g('main').className='tab-'+UI.tab;
   const xh=UI.tab!=='home';
   const tzb=awayFromHome()&&(UI.tab==='home'||UI.tab==='cal')?`<div class="notice"><span>🌐 ${L(`いまは <b>${esc(tzCity(VIEWTZ))}</b> の時刻で表示しています（ふだんは ${esc(tzCity(homeTz()))}）`,`Showing <b>${esc(tzCity(VIEWTZ))}</b> local time (home: ${esc(tzCity(homeTz()))})`)}</span></div>`:'';
   g('main').innerHTML=`<header class="top ${xh?'withx':''}">${brand()}<button class="gear" data-act="settings">${L('設定','Settings')}</button></header>${tzb}${xh?`<button class="xhome" data-act="goHome" aria-label="${L('ホームに戻る','Back to Home')}">✕</button>`:''}<div class="sync" id="sync"></div>${v}`;
@@ -780,7 +805,7 @@ function lessonRow(l,showDate=true,onlySid=null){
 function home(){
   const t=today(), m=t.slice(0,7);
   const todays=itemsOn(t,'all');
-  const upcoming=[];for(let i=1;i<=90&&upcoming.length<6;i++)itemsOn(addDays(t,i),UI.hfilter).forEach(it=>{if(upcoming.length<6&&(it.kind==='event'||it.o.status==='planned'))upcoming.push(it)});
+  const upcoming=[];for(let i=1;i<=90&&upcoming.length<6;i++)itemsOn(addDays(t,i),UI.hfilter).forEach(it=>{if(upcoming.length<6&&(it.kind==='event'||it.o.status==='planned')&&!upcoming.some(u=>u.o===it.o))upcoming.push(it)});
   const unp=unpaidLessons(), unpP=unpaidPkgs();
   const dueTotal=unp.reduce((a,l)=>a+ +l.pay.amount,0)+unpP.reduce((a,p)=>a+ +p.price,0);
   const PJ=projection(m);
