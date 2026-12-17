@@ -429,6 +429,48 @@ td.r,th.r{text-align:right;font-family:var(--f-num)}
 @keyframes shDown{to{transform:translateY(14px) scale(.99);opacity:0}}
 @keyframes shPop{0%{transform:translateY(6px) scale(.95);opacity:0;filter:blur(6px)}60%{filter:blur(0)}100%{transform:none;opacity:1;filter:none}}
 @keyframes shFade{to{transform:scale(.985);opacity:0}}
+/* 12/17 メッセージ・写真から入れる */
+.sheet.msgsheet{padding-bottom:0}
+.msgwrap{display:block}
+.msgwrap .ms-out{display:none}
+.msgwrap.check .ms-in{display:none}
+.msgwrap.check .ms-out{display:block}
+@media (min-width:1000px){
+  .sheet.msgsheet{max-width:1120px;height:88vh}
+  .msgwrap,.msgwrap.check{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;align-items:start}
+  .msgwrap .ms-in,.msgwrap.check .ms-in,.msgwrap .ms-out,.msgwrap.check .ms-out{display:block}
+  .msgwrap .ms-out{border-left:1px solid var(--line);padding-left:22px;min-height:calc(88vh - 80px)}
+  .ms-back{display:none!important}
+}
+.ms-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ms-top h3{margin:0;font-size:16px;flex:1}
+.ms-saved{font-size:12px;color:var(--paid);background:var(--paid-soft);padding:3px 9px;border-radius:99px;white-space:nowrap}
+#ms-text{width:100%;min-height:170px;font-size:16px;line-height:1.6}
+.ms-tools{display:flex;gap:8px;margin:10px 0}
+.ms-tool{flex:1;min-width:0;border:1.5px dashed var(--line);border-radius:12px;padding:12px 6px;text-align:center;font-size:14px;color:var(--accent);background:var(--card);cursor:pointer;font-weight:700}
+.ms-voice{display:flex;align-items:center;gap:10px;background:var(--due-soft);color:var(--due);border-radius:12px;padding:8px 12px;font-weight:700;margin-bottom:10px}
+.ms-voice .btn{margin-left:auto}
+.ms-thumbs{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
+.ms-th{position:relative;width:72px;height:96px;border-radius:10px;border:1px solid var(--line);background:var(--soft) center/cover no-repeat;font-size:10px;color:var(--muted);display:grid;place-items:center;text-align:center;padding:4px}
+.ms-th .del{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:12px}
+.ms-empty{color:var(--muted);text-align:center;padding:60px 10px;font-size:14px;line-height:1.7}
+.mcard{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 13px;margin-bottom:10px}
+.mcard.ask{border-color:var(--plan);box-shadow:0 0 0 3px var(--plan-soft)}
+.mcard.off{opacity:.5}
+.mcard .ch{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.mcard .ch input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.mpill{font-size:12px;padding:2px 9px;border-radius:99px;font-weight:700}
+.mp-add{background:var(--paid-soft);color:var(--paid)}.mp-mv{background:var(--accent-soft);color:var(--accent)}.mp-cx{background:var(--due-soft);color:var(--due)}.mp-ev{background:var(--soft);color:var(--ink)}
+.mcard .ln{font-size:15px;line-height:1.55}
+.mcard .ln s{color:var(--muted)}
+.mcard .from{font-size:12.5px;color:var(--muted);background:var(--soft);border-radius:8px;padding:5px 8px;margin-top:6px;word-break:break-word}
+.mq{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+.mq .lb{font-size:13px;font-weight:700;margin-bottom:6px;display:block}
+.mq.open .lb{color:var(--plan)}
+.mq input[type=date],.mq input[type=time],.mq select{width:auto;min-width:150px}
+.msgsheet .btn:disabled{opacity:.4;cursor:default}
+.undobar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:35;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100% - 24px);font-weight:700;font-size:14px}
+.undobar .btn{background:var(--bg);color:var(--ink);padding:8px 14px}
 @media (min-width:900px){.overlay>.sheet{animation-name:shPop}.overlay.closing>.sheet{animation-name:shFade}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}.overlay,.overlay>.sheet,.overlay.closing,.overlay.closing>.sheet,.overlay.ask>.dialog{animation:none}}
 </style>
@@ -1425,6 +1467,7 @@ function eventForm(o={}){
   const places=recentPlaces();
   const RP=[['none',L('しない','None')],['weekly',L('毎週','Weekly')],['biweekly',L('隔週','Every 2 wks')],['monthly',L('毎月','Monthly')],['daily',L('毎日','Daily')]];
   openSheet(ev?(isMe(ev)?L('個人の予定を編集','Edit personal event'):L('柔道の予定を編集','Edit judo event')):L('予定を追加','Add event'),`
+    ${ev||pf?'':`<button class="btn block ghost" data-act="msOpen" style="margin-bottom:12px">💬 ${L('メッセージ・写真から入れる','From a message or photo')}</button>`}
     ${ev?'':`<div class="tabs2"><button data-act="eTab" data-v="lesson" aria-pressed="${tab==='lesson'}">${L('プライベートレッスン','Private lesson')}</button><button data-act="eTab" data-v="event" aria-pressed="${tab==='event'}">${L('柔道の予定','Judo event')}</button><button data-act="eTab" data-v="personal" aria-pressed="${tab==='personal'}">${L('個人の予定','Personal')}</button></div>`}
     <div class="only-lesson">
       <div class="fld"><span class="lb">${L('だれと','Who')}</span><div id="e-pairs">${pairChips('ePair',F.e.sids)}</div><div class="chips">${studentsSorted().map(x=>`<button class="chip" data-act="eStu" data-id="${x.id}" aria-pressed="${F.e.sids.includes(x.id)}">${esc(x.name)}</button>`).join('')||`<span class="hint">${L('先に「生徒」タブで生徒を追加してください。','Add a student in the Students tab first.')}</span>`}</div></div>
@@ -1634,7 +1677,7 @@ function multiSave(){
   if(!picked.length)return;
   run(()=>{save();closeSheet();UI.anchor=picked[0].date;render()},L(`${picked.length}件の予定を入れました`,`Added ${picked.length} events`),picked.slice(0,3).map(p=>`${md(p.date)} ${p.title}`).join(L('・',' · '))+(picked.length>3?L(` ほか${picked.length-3}件`,` +${picked.length-3}`):'')).then(()=>checkClashAfter(ids));
 }
-function aiErr(code){return {too_many:L('予定が多すぎて読み切れませんでした。表を半分ずつ貼り付けてください','Too many events at once. Paste the list in two parts'),no_event:L('予定が見つかりませんでした','No events found'),bad_url:L('このURLは開けません（https:// から始まる公開ページを入れてください）','This URL can’t be opened (use a public https:// page)'),fetch_failed:L('ページを開けませんでした。URLを確かめるか、スクショか文章の貼り付けで試してください','Couldn’t open the page. Check the URL, or try a screenshot or pasted text'),js_page:L('このページは中身を読み取れませんでした（ログインが必要、または画面を開いてから中身を作るサイト）。スクショか文章の貼り付けで試してください','Couldn’t read this page (login required or built by scripts). Try a screenshot or pasted text'),too_big:L('ページ（ファイル）が大きすぎます','The page or file is too large'),'not signed in':L('ログインし直してください','Please sign in again'),'coach only':L('コーチのIDでログインしてください','Sign in with a coach ID'),no_key:L('AIの設定（APIキー）がまだです','The AI key isn’t set up yet'),bad_key:L('APIキーが正しくありません','The API key is not valid'),busy:L('混み合っています。少し待ってからもう一度','Busy. Please try again shortly'),refused:L('この内容は読み取れませんでした','This content couldn’t be processed'),empty:L('中身が空です','Nothing to read')}[code]||L('通信できませんでした。電波を確認してください','Connection problem. Check your signal')}
+function aiErr(code){return {daily_limit:L('今日はもう30回読みました（使いすぎ止め）。明日またどうぞ。手で入れることはできます','You’ve used today’s 30 reads (safety limit). Try tomorrow, or add it by hand'),no_action:L('予定の話が見つかりませんでした。日付や時刻が書いてあるか確かめてください','No schedule change found. Check the message has a date or time'),too_many:L('予定が多すぎて読み切れませんでした。表を半分ずつ貼り付けてください','Too many events at once. Paste the list in two parts'),no_event:L('予定が見つかりませんでした','No events found'),bad_url:L('このURLは開けません（https:// から始まる公開ページを入れてください）','This URL can’t be opened (use a public https:// page)'),fetch_failed:L('ページを開けませんでした。URLを確かめるか、スクショか文章の貼り付けで試してください','Couldn’t open the page. Check the URL, or try a screenshot or pasted text'),js_page:L('このページは中身を読み取れませんでした（ログインが必要、または画面を開いてから中身を作るサイト）。スクショか文章の貼り付けで試してください','Couldn’t read this page (login required or built by scripts). Try a screenshot or pasted text'),too_big:L('ページ（ファイル）が大きすぎます','The page or file is too large'),'not signed in':L('ログインし直してください','Please sign in again'),'coach only':L('コーチのIDでログインしてください','Sign in with a coach ID'),no_key:L('AIの設定（APIキー）がまだです','The AI key isn’t set up yet'),bad_key:L('APIキーが正しくありません','The API key is not valid'),busy:L('混み合っています。少し待ってからもう一度','Busy. Please try again shortly'),refused:L('この内容は読み取れませんでした','This content couldn’t be processed'),empty:L('中身が空です','Nothing to read')}[code]||L('通信できませんでした。電波を確認してください','Connection problem. Check your signal')}
 function aiPreview(pf){const i=pf.info||{};
   return `<div class="aibox"><span class="lbx">${L('AIが読み取りました。内容を確かめて保存してください','Read by AI. Check the details, then save')}</span>
     ${i.uncertain?`<div class="warnbox" style="margin:0"><b>⚠ ${L('確認してください','Please check')}</b><br>${esc(i.uncertain)}</div>`:''}
@@ -1654,6 +1697,347 @@ async function openFile(path){
   const {data,error}=await sb.storage.from('ms-files').createSignedUrl(path,600);
   if(error||!data){if(w)w.close();toast(L('ファイルを開けませんでした','Couldn’t open the file'));return}
   if(w)w.location=data.signedUrl;else location.href=data.signedUrl;
+}
+
+/* ---------- 12/17 メッセージ・写真から入れる（Edge Function my-schedule-ai の mode=message） ----------
+   AI は「案」を作るだけ。あいまいなこと（時刻の場所・日付・生徒・どのレッスンか・キャンセル料）は画面で選ぶまで「入れる」を押せない。
+   生徒の一覧は AI に送らない（名前合わせはここでする）。キャンセルは振替なし（12/7）。書きかけは打つたびに端末に残す（12/9）。
+   入れたら「元に戻す」を出し、読み取りに使った写真は消す。1日30回までは関数の側で数える */
+const MS_ZONES=[['America/New_York','ニューヨーク（東部）','New York (Eastern)'],['America/Chicago','シカゴ（中部）','Chicago (Central)'],['America/Denver','デンバー（山岳部）','Denver (Mountain)'],['America/Phoenix','アリゾナ','Arizona'],['America/Anchorage','アラスカ','Alaska'],['Pacific/Honolulu','ハワイ','Hawaii']];
+const msZoneName=tz=>{const z=MS_ZONES.find(x=>x[0]===tz);return z?L(z[1],z[2]):tzName(tz)};
+const MS_KEY=()=>`my-schedule-msgdraft-${SESSION?.uid||''}`;
+const msLoad=()=>{try{return JSON.parse(localStorage.getItem(MS_KEY())||'null')}catch(e){return null}};
+const msHas=()=>!!(F.msg&&(F.msg.text.trim()||F.msg.files.length));
+const msOpen=()=>!!g('layer').querySelector('.msgsheet')&&!!F.msg;
+function msStore(){
+  const d=F.msg;if(!d)return;
+  try{if(!msHas())localStorage.removeItem(MS_KEY());else localStorage.setItem(MS_KEY(),JSON.stringify({text:d.text,files:d.files,msgDate:d.msgDate,at:Date.now()}))}catch(e){}
+  const s=g('ms-saved');if(s)s.hidden=!msHas();
+}
+function msForm(){
+  const d=msLoad()||{};
+  F.msg={text:d.text||'',files:d.files||[],msgDate:d.msgDate||'',acts:null,busy:false,left:null,urls:{},up:0};
+  openSheet(L('💬 メッセージ・写真から入れる','💬 From a message or photo'),`<div class="msgwrap" id="ms-wrap"><div class="ms-in" id="ms-in"></div><div class="ms-out" id="ms-out"></div></div>`);
+  g('layer').querySelector('.sheet').classList.add('msgsheet');
+  msRenderIn();msRenderOut();
+  if(d.text||d.files?.length)toast(L('書きかけを戻しました','Draft restored'));
+}
+function msRenderIn(){
+  const d=F.msg,md0=d.msgDate||today();
+  g('ms-in').innerHTML=`
+    <div class="ms-top"><h3>${L('① 貼る・写真を入れる','① Paste or add a photo')}</h3><span class="ms-saved" id="ms-saved" ${msHas()?'':'hidden'}>✓ ${L('書きかけ保存ずみ','Draft saved')}</span></div>
+    <p class="hint" style="margin-top:0">${L('保護者などからのメッセージを貼るか、スクショ・写真を入れてください。AI が予定の案を作ります。<b>まだ何も入りません</b>（確かめてから入れます）。','Paste a message from a parent, or add a screenshot. AI drafts the changes. <b>Nothing is saved yet</b> — you check first.')}</p>
+    <textarea id="ms-text" maxlength="20000" placeholder="${L('例：Hi Coach! Could K. do next Tue at 4:30 instead of Monday?','e.g. Hi Coach! Could K. do next Tue at 4:30 instead of Monday?')}">${esc(d.text)}</textarea>
+    <div class="ms-tools"><label class="ms-tool" for="ms-files">📷 ${L('写真・スクショ','Photo')}<input type="file" id="ms-files" accept="image/*" multiple hidden></label><button class="ms-tool" data-act="msVoice" id="ms-vbtn">🎤 ${L('声で入れる','Voice')}</button><button class="ms-tool" data-act="msPaste">📋 ${L('貼り付け','Paste')}</button></div>
+    <div class="ms-voice" id="ms-voice" hidden>🔴 ${L('聞いています…','Listening…')}<button class="btn sm" data-act="msVoice">${L('止める','Stop')}</button></div>
+    <div class="ms-thumbs" id="ms-thumbs"></div>
+    <div class="fld"><span class="lb">${L('メッセージが来た日（「明日」「来週」の数え方に使います）','Date the message came (for “tomorrow”, “next week”)')}</span>
+      <div class="chips"><button class="chip" data-act="msDay" data-v="" aria-pressed="${md0===today()}">${L(`今日 ${md(today())}`,`Today ${md(today())}`)}</button><button class="chip" data-act="msDay" data-v="${addDays(today(),-1)}" aria-pressed="${md0===addDays(today(),-1)}">${L(`きのう ${md(addDays(today(),-1))}`,`Yesterday ${md(addDays(today(),-1))}`)}</button><input type="date" id="ms-mdate" value="${md0}" style="width:auto"></div></div>
+    <div class="foot"><button class="btn block" data-act="msRead" id="ms-btn">${L('AI に読んでもらう','Read with AI')}</button><div class="hint" style="text-align:center" id="ms-left">${L('20〜40秒ほど','About 20–40 seconds')}${d.left!=null?L(` ・ 今日あと${d.left}回`,` · ${d.left} left today`):''}</div></div>`;
+  msThumbs();
+}
+function msThumbs(){
+  const box=g('ms-thumbs');if(!box)return;const d=F.msg;
+  box.innerHTML=d.files.map((f,i)=>`<div class="ms-th" ${d.urls[f.path]?`style="background-image:url('${d.urls[f.path]}')"`:''}>${d.urls[f.path]?'':esc(f.name)}<button class="del" data-act="msDelFile" data-v="${i}" aria-label="${L('外す','Remove')}">✕</button></div>`).join('')+(d.up?`<div class="ms-th">${L('送っています…','Uploading…')}</div>`:'');
+  d.files.filter(f=>!d.urls[f.path]).forEach(f=>{d.urls[f.path]='about:blank';sb.storage.from('ms-files').createSignedUrl(f.path,600).then(({data})=>{if(data?.signedUrl&&F.msg===d){d.urls[f.path]=data.signedUrl;msThumbs()}}).catch(()=>{})});
+}
+async function msAddFiles(list){
+  const d=F.msg;const fs=[...list].slice(0,Math.max(0,6-d.files.length));
+  if(list.length>fs.length)toast(L('写真は6枚までです','Up to 6 photos'));
+  for(const f of fs){
+    d.up++;msThumbs();
+    try{const m=await uploadDoc(f);d.files.push(m);d.urls[m.path]=URL.createObjectURL(f);msStore()}
+    catch(e){toast(L('写真を送れませんでした','Couldn’t upload the photo'),e.message||'')}
+    finally{d.up--;if(F.msg===d)msThumbs()}
+  }
+}
+function msDelFile(i){
+  const f=F.msg.files.splice(i,1)[0];
+  if(f)sb.storage.from('ms-files').remove([f.path]).catch(()=>{});
+  msStore();msThumbs();
+}
+async function msPaste(){
+  try{const t=await navigator.clipboard.readText();
+    if(!t.trim()){toast(L('コピーした文がありません','Nothing copied'));return}
+    const ta=g('ms-text');ta.value=(ta.value.trim()?ta.value.replace(/\s*$/,'')+'\n':'')+t;F.msg.text=ta.value;msStore()}
+  catch(e){g('ms-text').focus();toast(L('入力欄を長押しして「ペースト」を押してください','Long-press the box and tap “Paste”'))}
+}
+/* 声：話した分はその場で欄に入れる（＝書きかけにも残る）。勝手に終わっても、止めるまで聞きつづける */
+let MSV=null;
+function msVoice(){
+  if(MSV){msVoiceStop();return}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){g('ms-text').focus();toast(L('キーボードの 🎤 を押して話してください','Use the 🎤 on the keyboard'));return}
+  const ta=g('ms-text');
+  MSV={on:true,base:ta.value.trim()?ta.value.replace(/\s*$/,'')+'\n':'',fails:0};
+  const go=()=>{const r=new SR();r.lang=LANGV==='en'?'en-US':'ja-JP';r.continuous=true;r.interimResults=true;
+    let fin='';
+    r.onresult=ev=>{let it='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin+=t;else it+=t}
+      const t=g('ms-text');if(!t)return;t.value=MSV.base+fin+it;F.msg.text=t.value;msStore();MSV.fails=0};
+    r.onerror=ev=>{if(/not-allowed|service-not-allowed/.test(ev.error)){toast(L('マイクが使えません','Microphone not available'),L('キーボードの 🎤 を使ってください','Use the 🎤 on the keyboard'));msVoiceStop()}else MSV&&MSV.fails++};
+    r.onend=()=>{if(!MSV||!MSV.on)return;const t=g('ms-text');if(!t){msVoiceStop();return}
+      MSV.base=t.value.trim()?t.value.replace(/\s*$/,'')+' ':'';if(MSV.fails>3){msVoiceStop();toast(L('声が聞き取れませんでした','Couldn’t hear you'),L('文字はそのまま残っています','Your text is kept'));return}
+      try{go()}catch(e){msVoiceStop()}};
+    MSV.rec=r;r.start()};
+  try{go()}catch(e){MSV=null;toast(L('キーボードの 🎤 を押して話してください','Use the 🎤 on the keyboard'));return}
+  g('ms-voice').hidden=false;g('ms-vbtn').textContent='⏹ '+L('止める','Stop');
+}
+function msVoiceStop(){
+  if(!MSV)return;MSV.on=false;try{MSV.rec&&MSV.rec.stop()}catch(e){}MSV=null;
+  if(g('ms-voice')){g('ms-voice').hidden=true;g('ms-vbtn').textContent='🎤 '+L('声で入れる','Voice')}
+}
+
+/* 生徒の名前合わせ（文に書いてある名前 → 登録した生徒）。くん・ちゃん・さん・頭文字にも合わせる */
+const msNorm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/(くん|君|ちゃん|さん|様|kun|chan|san)(?=\s|$)/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function msMatch(word){
+  const w=msNorm(word);if(!w)return [];
+  const wc=w.replace(/ /g,'');
+  const hit=S.students.filter(s=>{const n=msNorm(s.name),k=msNorm(s.kana),parts=n.split(' ');
+    if(n===w||k===w||n.replace(/ /g,'')===wc)return true;
+    if(parts.includes(w)||k.split(' ').includes(w))return true;
+    if(wc.length<=3&&/^[a-z]+$/.test(wc)&&parts.map(p=>p[0]).join('').startsWith(wc))return true;   // 頭文字（K. / KT）
+    return w.length>=3&&n.startsWith(w);
+  });
+  return hit.map(s=>s.id);
+}
+const MS_TZ={seattle:'America/Los_Angeles',japan:'Asia/Tokyo'};
+function msPrep(a){
+  const kind=['lesson_add','lesson_move','lesson_cancel','event_add'].includes(a.kind)?a.kind:'event_add';
+  const words=(a.who||[]).filter(Boolean), per=words.map(msMatch), hint=[...new Set(per.flat())];
+  const uniq=per.length&&per.every(x=>x.length===1)?[...new Set(per.flat())]:[];
+  const time=/^\d\d:\d\d$/.test(a.time||'')?a.time:'', end=/^\d\d:\d\d$/.test(a.end_time||'')?a.end_time:'';
+  const tz=a.tz==='other_us'?(MS_ZONES.some(z=>z[0]===a.tz_other)?a.tz_other:null):MS_TZ[a.tz]||null;
+  const p={kind,on:true,raw:a,words,hint,sids:kind==='lesson_add'?uniq.slice(0,2):[],lid:null,
+    date:okDate(a.date)?a.date:'',dateOk:okDate(a.date)&&a.date_sure!==false,time,
+    dur:a.dur_min>0?a.dur_min:(time&&end&&toMin(end)>toMin(time)?toMin(end)-toMin(time):0),
+    tzSel:tz,tzGiven:!!tz,tzOther:a.tz==='other_us',fee:null,reason:REASONS.includes(a.reason)&&a.reason!=='こちらの都合'?a.reason:'生徒の都合',
+    type:a.event_type&&EVT.some(x=>x[0]===a.event_type)?a.event_type:'other',title:a.title||'',place:a.place||''};
+  if(kind==='lesson_cancel')p.dateOk=true;   // どのレッスンかを選ぶので、日付は聞かない
+  if(kind==='lesson_move'||kind==='lesson_cancel'){const c=msCands(p),d=kind==='lesson_cancel'?a.date:a.from_date;
+    if(c.length===1&&okDate(d)&&c[0].date===d&&a.date_sure!==false)p.lid=c[0].id}   // 「明日」など日付が確かでないときは選んでもらう
+  if(kind==='event_add'&&!p.title)p.title=evtName(p.type);
+  return p;
+}
+/* 動かす・キャンセルするレッスンの候補（これからの予定のうち、名前と日付で絞る） */
+function msCands(p){
+  const a=p.raw;let c=dedupe(sortL(S.lessons.filter(l=>l.status==='planned'&&l.date>=today())));
+  if(p.hint.length)c=c.filter(l=>group(l).some(x=>p.hint.includes(x.sid)));
+  const d=p.kind==='lesson_cancel'?a.date:a.from_date;
+  if(okDate(d)){const cd=c.filter(l=>l.date===d);if(cd.length)c=cd}
+  if(/^\d\d:\d\d$/.test(a.from_time||'')){const ct=c.filter(l=>l.time===a.from_time);if(ct.length)c=ct}
+  return c.slice(0,8);
+}
+const msTimed=p=>p.kind==='lesson_add'||p.kind==='lesson_move'||(p.kind==='event_add'&&!!p.time);
+const msLesson=p=>p.lid?byId(p.lid):null;
+/* 選んだ時間帯を、保存する時刻に直す。シアトル→そのまま。日本→1/3 までの日はそのまま（🇯🇵）、それより後はシアトルの時刻に直す。ほかのアメリカ→シアトルの時刻に直す */
+function msWhen(p){
+  const l=msLesson(p), time=p.time||(p.kind==='lesson_move'&&l?l.time:'');
+  if(!msTimed(p)||!time||!p.tzSel||!p.date)return {date:p.date,time,tz:''};
+  const home=homeTz();
+  if(p.tzSel===home)return {date:p.date,time,tz:home};
+  if(p.tzSel===trip().tz&&tripAsk(p.date))return {date:p.date,time,tz:p.tzSel};
+  const r=utcToZ(zToUtc(p.date,time,p.tzSel),home);return {date:r.date,time:r.time,tz:home,from:{date:p.date,time,tz:p.tzSel}};
+}
+/* まだ決めていないこと（1つでもあれば「入れる」を押せない） */
+function msQs(p){
+  const q=[];
+  if(p.kind==='lesson_add'&&!p.sids.length)q.push('stu');
+  if((p.kind==='lesson_move'||p.kind==='lesson_cancel')&&!p.lid)q.push('les');
+  if(p.kind!=='lesson_cancel'&&(!p.date||!p.dateOk))q.push('date');
+  if((p.kind==='lesson_add'||p.kind==='lesson_move')&&!p.time&&!(p.kind==='lesson_move'&&p.timeKeep))q.push('time');
+  if(msTimed(p)&&!p.tzSel)q.push('tz');
+  if(p.kind==='lesson_cancel'&&p.fee==null)q.push('fee');
+  return q;
+}
+const msOpenQs=()=>(F.msg.acts||[]).filter(p=>p.on).reduce((n,p)=>n+msQs(p).length,0);
+const lesLine=l=>`${dl(l.date)} ${l.time}${tzMark(l)} ${esc(names(group(l)))}`;
+function msCard(p,i){
+  const qs=msQs(p), l=msLesson(p), w=msWhen(p);
+  const KL={lesson_add:['mp-add',L('レッスンを入れる','Add lesson')],lesson_move:['mp-mv',L('時間を変える','Move lesson')],lesson_cancel:['mp-cx',L('キャンセル','Cancel')],event_add:['mp-ev',p.type==='personal'?L('個人の予定','Personal'):L('柔道の予定','Judo event')]}[p.kind];
+  const who=p.kind==='lesson_add'?p.sids.map(id=>esc(stu(id).name)).join(L('・',' & ')):p.kind==='event_add'?esc(p.title):l?esc(names(msTargets(p))):esc(p.words.join(L('・',' & ')));
+  const dur=p.dur||(p.kind==='lesson_add'&&p.sids[0]?stu(p.sids[0]).dur:p.kind==='lesson_move'&&l?l.dur:60);
+  const at=x=>x.date?`${dl(x.date)} ${x.time||''}`:'？';
+  const conv=w.from?`<div class="hint">${L(`${msZoneName(w.from.tz)} ${md(w.from.date)} ${w.from.time} → シアトル ${md(w.date)} ${w.time} に直して入れます`,`${msZoneName(w.from.tz)} ${md(w.from.date)} ${w.from.time} → saved as Seattle ${md(w.date)} ${w.time}`)}</div>`:'';
+  let line='';
+  if(p.kind==='lesson_add')line=`<b>${at(w)}</b>${w.tz&&w.tz!==homeTz()?' '+tzFlag(w.tz):''} ・ ${dur}${L('分',' min')}`;
+  else if(p.kind==='lesson_move')line=`${l?`<s>${dl(l.date)} ${l.time}</s>`:'？'} → <b>${at(w)}</b>${w.tz&&w.tz!==homeTz()?' '+tzFlag(w.tz):''}`;
+  else if(p.kind==='lesson_cancel')line=`${l?`${dl(l.date)} ${l.time}`:'？'} ・ ${tReason(p.reason)} ・ <b>${L('振替なし','No make-up')}</b>`;
+  else line=`<b>${at(w)}</b>${p.time?(p.dur?`–${fromMin(toMin(w.time||p.time)+p.dur)}`:''):L(' 終日',' all day')}${p.place?` ・ ${esc(p.place)}`:''}`;
+  const Q=(k,label,body)=>`<div class="mq ${qs.includes(k)?'open':''}"><span class="lb">${qs.includes(k)?'❓ ':''}${label}</span>${body}</div>`;
+  let h='';
+  if(p.kind==='lesson_add'&&!(p.sids.length&&p.words.length&&p.hint.length===p.sids.length)){
+    const c=p.hint.length?p.hint:studentsSorted().map(s=>s.id);
+    h+=Q('stu',p.hint.length>1?L(`生徒は？（「${esc(p.words.join('・'))}」に合う人が${p.hint.length}人います）`,`Which student? (${p.hint.length} match “${esc(p.words.join(', '))}”)`):p.words.length?L(`生徒は？（「${esc(p.words.join('・'))}」が見つかりません）`,`Which student? (no match for “${esc(p.words.join(', '))}”)`):L('生徒は？','Which student?'),
+      `<div class="chips">${c.map(id=>`<button class="chip" data-act="msStu" data-i="${i}" data-id="${id}" aria-pressed="${p.sids.includes(id)}">${esc(stu(id).name)}</button>`).join('')}</div>`);
+  }
+  if((p.kind==='lesson_move'||p.kind==='lesson_cancel')&&(!p.lid||p.pickedLes)){
+    const c=msCands(p);
+    h+=Q('les',p.kind==='lesson_move'?L('どのレッスンを動かしますか？','Which lesson moves?'):L('どのレッスンを休みますか？','Which lesson is cancelled?'),
+      c.length?`<div class="chips">${c.map(x=>`<button class="chip" data-act="msLes" data-i="${i}" data-id="${x.id}" aria-pressed="${p.lid===x.id}">${lesLine(x)}</button>`).join('')}</div>`:`<div class="hint">${L('これからのレッスンが見つかりません。このカードのチェックを外してください。','No upcoming lesson found. Uncheck this card.')}</div>`);
+  }
+  if(p.kind==='lesson_cancel'&&l&&group(l).length>1&&msTargets(p).length===1)h+=`<div class="hint" style="margin-top:6px">${L(`${esc(stu(msTargets(p)[0].sid).name)} だけ休み（もう1人はマンツーマンで続けます）`,`Only ${esc(stu(msTargets(p)[0].sid).name)} is out (the other continues 1-on-1)`)}</div>`;
+  if(p.kind!=='lesson_cancel'&&(!p.date||!p.dateOk||p.pickedDate))h+=Q('date',p.date?L(`日付は ${dl(p.date)} でよいですか？`,`Is the date ${dl(p.date)}?`):L('日付は？','Which date?'),
+    `<div class="chips">${p.date?`<button class="chip" data-act="msDateOk" data-i="${i}" aria-pressed="${p.dateOk}">${L('はい、この日','Yes')}</button>`:''}<input type="date" class="ms-qdate" data-i="${i}" value="${p.date}" style="width:auto"></div>`);
+  if((p.kind==='lesson_add'||p.kind==='lesson_move')&&(!p.time||p.pickedTime)){
+    h+=Q('time',L('時刻は？','What time?'),`<div class="chips">${p.kind==='lesson_move'&&l?`<button class="chip" data-act="msTimeKeep" data-i="${i}" aria-pressed="${!!p.timeKeep}">${L(`前と同じ ${l.time}`,`Same as before ${l.time}`)}</button>`:''}<input type="time" class="ms-qtime" data-i="${i}" value="${p.time}" step="300" style="width:auto"></div>`);
+  }
+  if(msTimed(p)&&(!p.tzGiven||p.pickedTz)){
+    const t=w.from?w.from.time:(p.time||(l&&l.time)||'');
+    const other=p.tzSel&&p.tzSel!==homeTz()&&p.tzSel!==trip().tz;
+    h+=Q('tz',L(`${t||'この時刻'} はどこの時刻？`,`${t||'This time'} — which time zone?`),
+      `<div class="chips"><button class="chip" data-act="msTz" data-i="${i}" data-v="${homeTz()}" aria-pressed="${p.tzSel===homeTz()}">🇺🇸 ${L('シアトル','Seattle')}</button><button class="chip" data-act="msTz" data-i="${i}" data-v="Asia/Tokyo" aria-pressed="${p.tzSel==='Asia/Tokyo'}">🇯🇵 ${L('日本','Japan')}</button><button class="chip" data-act="msTz" data-i="${i}" data-v="other" aria-pressed="${other||!!p.tzOther&&!p.tzSel}">${L('ほかのアメリカ…','Other US…')}</button>
+      ${other||p.tzOther&&!p.tzSel?`<select class="ms-qzone" data-i="${i}"><option value="">${L('えらぶ','Choose')}</option>${MS_ZONES.map(z=>`<option value="${z[0]}" ${p.tzSel===z[0]?'selected':''}>${L(z[1],z[2])}</option>`).join('')}</select>`:''}</div>`);
+  }else if(msTimed(p)&&p.tzSel)h+=`<div class="hint" style="margin-top:6px">🌐 ${L(`メッセージに「${msZoneName(p.tzSel)}の時刻」とありました`,`Message says ${msZoneName(p.tzSel)} time`)}</div>`;
+  h+=conv;
+  if(p.kind==='lesson_cancel'){
+    h+=Q('fee',L('キャンセル料は？','Cancellation fee?'),`<div class="chips"><button class="chip" data-act="msFee" data-i="${i}" data-v="0" aria-pressed="${p.fee===0}">${L('なし','None')}</button><button class="chip" data-act="msFee" data-i="${i}" data-v="25" aria-pressed="${p.fee===25}">$25</button></div>`);
+    h+=Q('rsn',L('理由','Reason'),`<div class="chips">${REASONS.filter(r=>r!=='こちらの都合').map(r=>`<button class="chip" data-act="msReason" data-i="${i}" data-v="${r}" aria-pressed="${p.reason===r}">${tReason(r)}</button>`).join('')}</div>`);
+  }
+  return `<div class="mcard ${p.on&&qs.length?'ask':''} ${p.on?'':'off'}">
+    <div class="ch"><input type="checkbox" class="ms-on" data-i="${i}" ${p.on?'checked':''} aria-label="${L('これを入れる','Include')}"><span class="mpill ${KL[0]}">${KL[1]}</span><b>${who||''}</b></div>
+    <div class="ln">${line}</div>
+    ${p.raw.quote?`<div class="from">“${esc(p.raw.quote)}”</div>`:''}
+    ${p.raw.furikae?`<div class="hint" style="margin-top:6px">↺ ${L('振替はしない決まりなので、「キャンセル」と「新しいレッスン」に分けています','No make-up credits: shown as a cancel and a new lesson')}</div>`:''}
+    ${p.raw.note?`<div class="hint" style="margin-top:6px">⚠ ${esc(p.raw.note)}</div>`:''}
+    ${p.on?h:''}</div>`;
+}
+/* キャンセルするのはだれか（ペアで1人の名前だけ書いてあれば、その人だけ） */
+function msTargets(p){
+  const l=msLesson(p);if(!l)return [];const grp=group(l);
+  if(p.kind==='lesson_cancel'&&grp.length>1){const only=grp.filter(x=>p.hint.includes(x.sid));if(only.length===1&&p.words.length===1)return only}
+  return grp;
+}
+function msRenderOut(){
+  const d=F.msg,box=g('ms-out');if(!box)return;
+  g('ms-wrap').classList.toggle('check',!!d.acts);
+  if(!d.acts){box.innerHTML=`<div class="ms-top"><h3>${L('② 入れる前に確かめる','② Check before saving')}</h3></div><div class="ms-empty">${L('ここに AI の案が出ます。<br>あいまいなことは、ここで選んでから入れます。','AI suggestions appear here.<br>You decide anything unclear before saving.')}</div>`;return}
+  const n=d.acts.filter(p=>p.on).length,q=msOpenQs();
+  box.innerHTML=`<div class="ms-top"><button class="btn sm ghost ms-back" data-act="msBack">‹ ${L('直す','Edit')}</button><h3>${L('② 入れる前に確かめる','② Check before saving')}</h3></div>
+    ${q?`<div class="warnbox">⚠ ${L(`<b>${q}つ</b> 決めてほしいことがあります。決めるまで「入れる」は押せません。`,`<b>${q}</b> thing${q>1?'s':''} to decide before saving.`)}</div>`:''}
+    ${d.acts.map(msCard).join('')}
+    <div class="foot"><button class="btn block" data-act="msApply" id="ms-apply" ${q||!n?'disabled':''}>${!n?L('入れるものを選んでください','Pick at least one'):q?L(`${n}件を入れる（あと${q}つ決める）`,`Save ${n} (${q} to decide)`):L(`${n}件を入れる`,`Save ${n}`)}</button>
+      <div class="hint" style="text-align:center">${L('入れたあとも「元に戻す」で戻せます ・ Google カレンダーには5分ほどで写ります','You can undo right after · Google Calendar updates in ~5 min')}</div></div>`;
+}
+async function msRead(){
+  const d=F.msg;d.text=g('ms-text').value;msStore();msVoiceStop();
+  if(!d.text.trim()&&!d.files.length){toast(L('メッセージを貼るか、写真を入れてください','Paste a message or add a photo'));return}
+  if(d.up){toast(L('写真を送っています。少し待ってください','Still uploading the photo'));return}
+  const btn=g('ms-btn');btn.disabled=true;btn.textContent=L('AIが読み取り中…','AI is reading…');
+  try{
+    const {data,error}=await sb.functions.invoke('my-schedule-ai',{body:{mode:'message',text:d.text,paths:d.files.map(f=>f.path),today:today(),msgDate:d.msgDate||today(),homeTz:homeTz(),nowTz:VIEWTZ}});
+    if(error){let j={};try{j=await error.context.json()}catch(e){}if(j.left!=null)d.left=j.left;throw new Error(aiErr(j.error))}
+    if(data.left!=null)d.left=data.left;
+    if(!(data.actions||[]).length)throw new Error(aiErr(data.error||'no_action'));
+    if(F.msg!==d)return;
+    d.acts=data.actions.map(msPrep);
+    msRenderOut();const sh=document.querySelector('.msgsheet');if(sh)sh.scrollTop=0;
+  }catch(e){if(F.msg===d)toast(L('読み取れませんでした','Couldn’t read it'),e.message)}
+  finally{if(F.msg===d&&g('ms-btn')){btn.disabled=false;btn.textContent=d.acts?L('もう一度読む','Read again'):L('AI に読んでもらう','Read with AI');const lf=g('ms-left');if(lf)lf.textContent=L('20〜40秒ほど','About 20–40 seconds')+(d.left!=null?L(` ・ 今日あと${d.left}回`,` · ${d.left} left today`):'')}}
+}
+let MS_UNDO=null;
+function msApply(){
+  const d=F.msg,ps=d.acts.filter(p=>p.on);
+  if(!ps.length||msOpenQs())return;
+  const before=new Map(),added=[],evIds=[];
+  const touch=(k,o)=>{const key=k+'|'+o.id;if(!before.has(key))before.set(key,JSON.parse(JSON.stringify(o)))};
+  ps.forEach(p=>{
+    const w=msWhen(p),l=msLesson(p);
+    if(p.kind==='lesson_add'){
+      const n=p.sids.length,gid=n>1?uid():null,dur=p.dur||stu(p.sids[0]).dur||60;
+      p.sids.forEach(sid=>{const rec={id:uid(),sid,gid,seriesId:null,date:w.date,time:w.time,tz:w.tz||homeTz(),dur,place:p.place,status:'planned',waza:[],content:'',next:'',plan:'',pay:defaultPay(sid,n,dur),cancel:null,from:null};S.lessons.push(rec);added.push(['lessons',rec.id])});
+    }else if(p.kind==='lesson_move'&&l){
+      group(l).forEach(x=>{touch('lessons',x);x.date=w.date;x.time=w.time;x.tz=w.tz||homeTz();if(p.dur)x.dur=p.dur});
+    }else if(p.kind==='lesson_cancel'&&l){
+      const grp=group(l),targets=msTargets(p);
+      grp.forEach(x=>touch('lessons',x));
+      targets.forEach(c=>{
+        c.status='cancelled';c.cancel={reason:p.reason,by:'student',conflict:null,on:today(),carry:'none'};
+        if(p.fee>0){const wasPaid=c.pay.mode==='per'&&c.pay.paid;c.pay={mode:'per',amount:p.fee,paid:wasPaid,method:wasPaid?c.pay.method:'',paidOn:wasPaid?c.pay.paidOn:''};c.cancel.fee=true}
+        else if(!(c.pay.mode==='per'&&c.pay.paid))c.pay={mode:'none'};   // 12/7：振替はなし
+      });
+      if(targets.length<grp.length){const rest=grp.filter(x=>!targets.includes(x));if(rest.length===1){rest[0].gid=null;if(rest[0].pay.mode==='per'&&!rest[0].pay.paid)rest[0].pay.amount=priceFor(rest[0].sid,rest[0].dur,1)}targets.forEach(x=>x.gid=null)}
+    }else if(p.kind==='event_add'){
+      const allDay=!w.time,x={id:uid(),type:p.type,title:p.title||evtName(p.type),date:w.date,time:allDay?'':w.time,tz:allDay?'':w.tz||homeTz(),dur:allDay?0:(p.dur||60),allDay,edate:'',place:p.place,memo:'',seriesId:null};
+      S.events.push(x);added.push(['events',x.id]);evIds.push(x.id);
+    }
+  });
+  MS_UNDO={before,added};
+  const paths=d.files.map(f=>f.path);
+  try{localStorage.removeItem(MS_KEY())}catch(e){}
+  F.msg=null;msVoiceStop();
+  if(paths.length)sb.storage.from('ms-files').remove(paths).catch(()=>{});   // 読み取りに使った写真は残さない
+  const first=ps.map(p=>msWhen(p).date||msLesson(p)?.date).filter(Boolean).sort()[0];
+  run(()=>{save();closeSheet();if(first)UI.anchor=first;render()},L(`${ps.length}件を入れました`,`Saved ${ps.length}`),'').then(()=>{msUndoBar(ps.length);checkClashAfter(evIds)});
+}
+function msUndoBar(n){
+  g('undobar')?.remove();
+  const b=document.createElement('div');b.className='undobar';b.id='undobar';
+  b.innerHTML=`<span>✓ ${L(`メッセージから ${n}件を入れました`,`Saved ${n} from the message`)}</span><button class="btn sm" data-act="msUndo">${L('元に戻す','Undo')}</button>`;
+  document.body.appendChild(b);
+  clearTimeout(msUndoBar.t);msUndoBar.t=setTimeout(()=>{b.remove();MS_UNDO=null},60000);
+}
+function msUndo(){
+  const u=MS_UNDO;if(!u)return;MS_UNDO=null;g('undobar')?.remove();
+  u.added.forEach(([k,id])=>{S[k]=S[k].filter(x=>x.id!==id)});
+  u.before.forEach((o,key)=>{const k=key.split('|')[0];const i=S[k].findIndex(x=>x.id===o.id);if(i>=0)S[k][i]=o;else S[k].push(o)});
+  run(()=>{save();render()},L('元に戻しました','Undone'),L('Google カレンダーも5分ほどで戻ります','Google Calendar follows in ~5 min'));
+}
+/* ✕・外を押す・Esc：書きかけがあれば「捨てますか？」 */
+function msGuard(){
+  if(!msOpen())return false;
+  if(g('ms-ask'))return true;
+  msVoiceStop();
+  if(!msHas()){F.msg=null;return false}
+  const box=document.createElement('div');box.className='overlay ask';box.id='ms-ask';
+  box.innerHTML=`<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="ms-ask-t"><b id="ms-ask-t">${L('書きかけを捨てますか？','Discard this draft?')}</b>
+    <p style="margin:0">${L('残しておくと、次に開いたときに続きから書けます。','If you keep it, it’s here next time you open this.')}</p>
+    <button class="btn block" data-act="msKeep">${L('残しておく','Keep it')}</button>
+    <button class="btn block ghost" data-act="msToss" style="color:var(--due)">${L('捨てる','Discard')}</button></div>`;
+  g('layer').appendChild(box);box.querySelector('[data-act="msKeep"]').focus();
+  return true;
+}
+function msToss(){
+  const d=F.msg;g('ms-ask')?.remove();
+  if(d){const paths=d.files.map(f=>f.path);if(paths.length)sb.storage.from('ms-files').remove(paths).catch(()=>{})}
+  try{localStorage.removeItem(MS_KEY())}catch(e){}
+  F.msg=null;closeSheet();toast(L('書きかけを捨てました','Draft discarded'));
+}
+function msKeep(){g('ms-ask')?.remove();F.msg=null;closeSheet();toast(L('書きかけを残しました','Draft kept'),L('次に開くと続きから書けます','It’ll be here next time'))}
+function msClick(a,b){
+  const i=+b.dataset.i, p=F.msg?.acts?.[i];
+  switch(a){
+    case 'msVoice':msVoice();return true;
+    case 'msPaste':msPaste();return true;
+    case 'msDelFile':msDelFile(+b.dataset.v);return true;
+    case 'msDay':F.msg.msgDate=b.dataset.v;msStore();document.querySelectorAll('[data-act="msDay"]').forEach(x=>x.setAttribute('aria-pressed',x===b));g('ms-mdate').value=b.dataset.v||today();return true;
+    case 'msRead':msRead();return true;
+    case 'msBack':F.msg.acts=null;msRenderOut();return true;
+    case 'msApply':msApply();return true;
+    case 'msUndo':msUndo();return true;
+    case 'msKeep':msKeep();return true;
+    case 'msToss':msToss();return true;
+    case 'msStu':{const id=b.dataset.id;p.sids=p.sids.includes(id)?p.sids.filter(x=>x!==id):[...p.sids,id].slice(-2);break}
+    case 'msLes':p.lid=b.dataset.id;p.pickedLes=true;break;
+    case 'msDateOk':p.dateOk=true;p.pickedDate=true;break;
+    case 'msTimeKeep':p.timeKeep=!p.timeKeep;if(p.timeKeep)p.time='';p.pickedTime=true;break;
+    case 'msTz':p.pickedTz=true;if(b.dataset.v==='other'){p.tzOther=true;p.tzSel=null}else{p.tzOther=false;p.tzSel=b.dataset.v}break;
+    case 'msFee':p.fee=+b.dataset.v;break;
+    case 'msReason':p.reason=b.dataset.v;break;
+    default:return false;
+  }
+  msRenderOut();return true;
+}
+function msChange(t){
+  if(!F.msg)return false;
+  if(t.id==='ms-files'){msAddFiles(t.files);t.value='';return true}
+  if(t.id==='ms-mdate'){F.msg.msgDate=t.value===today()?'':t.value;msStore();document.querySelectorAll('[data-act="msDay"]').forEach(x=>x.setAttribute('aria-pressed',(x.dataset.v||today())===(t.value||today())));return true}
+  const p=F.msg.acts?.[+t.dataset.i];if(!p)return false;
+  if(t.classList.contains('ms-on'))p.on=t.checked;
+  else if(t.classList.contains('ms-qdate')){p.date=okDate(t.value)?t.value:'';p.dateOk=!!p.date;p.pickedDate=true}
+  else if(t.classList.contains('ms-qtime')){p.time=/^\d\d:\d\d$/.test(t.value)?t.value:'';p.timeKeep=false;p.pickedTime=true}
+  else if(t.classList.contains('ms-qzone')){p.tzSel=t.value||null;p.pickedTz=true}
+  else return false;
+  msRenderOut();return true;
 }
 
 /* ---------- 予定の重なり（大会などとレッスン） ---------- */
@@ -1881,7 +2265,9 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act, v=b.dataset.v, id=b.dataset.id, sid=b.dataset.sid;
   if(a==='closeBg'&&e.target!==b)return;
+  if(a.startsWith('ms')&&a!=='msOpen'&&msClick(a,b))return;
   switch(a){
+    case 'msOpen':closeSheet();msForm();break;
     case 'tab':UI.tab=v;UI.sid=null;render();scrollTo(0,0);break;
     case 'settings':settingsForm();break;
     case 'setLang':{
@@ -1982,7 +2368,7 @@ document.addEventListener('click',e=>{
     case 'saveSettings':S.settings={...S.settings,solo30:+g('st-solo').value||50,pair60:+g('st-pair').value||100,};run(()=>{save();closeSheet();render()},L('料金を保存しました','Rates saved'),L(`30分 ${money(S.settings.solo30)}・ペア1時間 ${money(S.settings.pair60)}`,`${money(S.settings.solo30)}/30 min · pair ${money(S.settings.pair60)}/hour`));break;
     case 'newLesson':lessonForm(null,{date:b.dataset.date,sid:b.dataset.sid});break;
     case 'openLesson':lessonForm(byId(id));break;
-    case 'close':case 'closeBg':closeSheet();break;
+    case 'close':case 'closeBg':if(msGuard())break;closeSheet();break;
     case 'day':UI.day=v;UI.anchor=v;if(innerWidth<900)dayPopup(v);else render();break;
     case 'sday':if(innerWidth<900){UI.sday=v;dayPopup(v,UI.sid)}else{UI.sday=UI.sday===v?null:v;render()}break;
     case 'scalMove':UI.scal=monthShift(UI.scal,+v);UI.sday=null;render();break;
@@ -2085,6 +2471,7 @@ document.addEventListener('click',e=>{
 /* 名前だけ入っている欄を押したら、1行目の名前のうしろにカーソルを置く */
 document.addEventListener('focusin',e=>{const t=e.target;if(t.id==='f-content'&&F.sids?.length>1&&onlyPrefix(t.value)&&t.value){const p=t.value.indexOf('\n');setTimeout(()=>t.setSelectionRange(p<0?t.value.length:p,p<0?t.value.length:p),0)}});
 document.addEventListener('input',e=>{
+  if(e.target.id==='ms-text'&&F.msg){F.msg.text=e.target.value;msStore()}
   if(e.target.classList.contains('f-amount'))F.pay[e.target.dataset.sid].amount=e.target.value;
   if(e.target.classList.contains('cl-pick')){const k=e.target.dataset.k;e.target.checked?F.clash.sel.add(k):F.clash.sel.delete(k);g('cl-btn').textContent=clashBtnLabel(F.clash.nm,F.clash.sel.size)}
   if(e.target.classList.contains('sk-pick')){const id=e.target.dataset.id;e.target.checked?F.skip.sel.add(id):F.skip.sel.delete(id);g('sk-btn').textContent=L(`${F.skip.sel.size}件を消す`,`Clear ${F.skip.sel.size}`)}
@@ -2093,6 +2480,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const id=e.target.id;
+  if(msChange(e.target))return;
   if(id==='im-files'){F.imp.files=[...F.imp.files,...e.target.files].slice(0,6);e.target.value='';renderImpList()}
   if(e.target.classList.contains('mu-pick')){const i=+e.target.dataset.i;e.target.checked?F.multi.sel.add(i):F.multi.sel.delete(i);g('mu-btn').textContent=multiLabel()}
   if(e.target.classList.contains('dl-pick')){const i=+e.target.dataset.i;e.target.checked?F.e.dlSel.add(i):F.e.dlSel.delete(i)}
@@ -2120,7 +2508,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.target.id==='todo-new'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();document.querySelector('[data-act="todoAdd"]').click()}
   if((e.target.id==='lg-pw'||e.target.id==='lg-id')&&e.key==='Enter'&&!e.isComposing){e.preventDefault();document.querySelector('[data-act="login"]')?.click()}
-  if(e.key==='Escape'){if(g('scope-ask')){g('scope-ask').remove();F.scopeCb=null}else closeSheet()}
+  if(e.key==='Escape'){if(g('scope-ask')){g('scope-ask').remove();F.scopeCb=null}else if(g('ms-ask'))g('ms-ask').remove();else if(!msGuard())closeSheet()}
 });
 /* カレンダーを左右にスワイプ：左へ＝次の月（週・日の表示なら次の期間）、右へ＝前 */
 let sw=null;
