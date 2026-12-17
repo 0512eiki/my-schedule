@@ -7,8 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="柔道">
 <meta name="theme-color" content="#d3c7e6">
-<link rel="apple-touch-icon" href="../journal/icon-180.png">
-<link rel="icon" href="../journal/icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg">
 <title>柔道の入口</title>
 <!--
   柔道の入口（12/8 本人の決定「C：柔道日誌 × My schedule × 柔道ノートを1つの入口に」）
@@ -92,6 +93,8 @@ h2.ph small{font-size:14px;color:var(--dim);font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:60;background:rgba(13,13,18,.94);color:#fff;border-radius:999px;padding:10px 18px;font-size:15px;font-weight:800;pointer-events:none;max-width:90vw}
 .undo{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:61;background:rgba(13,13,18,.94);color:#fff;border-radius:16px;padding:8px 8px 8px 16px;font-size:15px;font-weight:800;display:flex;gap:12px;align-items:center;max-width:92vw}
 .undo[hidden],.toast[hidden]{display:none}
+.hl{animation:hl 2.4s ease-out 1}
+@keyframes hl{0%,40%{box-shadow:0 0 0 4px var(--acc)}100%{box-shadow:0 0 0 0 transparent}}
 .undo button{border:0;border-radius:10px;background:var(--lav);color:var(--ink);font-weight:900;padding:8px 14px}
 @media (min-width:900px){.toast,.undo{bottom:24px;left:calc(50% + 52px)}}
 
@@ -398,7 +401,7 @@ async function loadMS(force) {
 const lessonNames = (l) => (l.gid ? [...new Set(MS.raw.filter((x) => x.gid === l.gid && x.date === l.date && x.time === l.time).map((x) => x.sid))] : [l.sid])
   .map((id) => (MS.students.get(id) || {}).name || '生徒').join('・');
 function msOfDay(d) {
-  const ev = MS.events.filter((e) => e.date === d || (e.allDay && e.edate && e.date <= d && d <= e.edate));
+  const ev = MS.events.filter((e) => e.type !== 'personal' && (e.date === d || (e.allDay && e.edate && e.date <= d && d <= e.edate)));   // 12/17 個人の予定（ヘアカットなど）は柔道の入口に出さない
   const ls = MS.lessons.filter((l) => l.date === d);
   return [
     ...ev.map((e) => ({ t: e.allDay ? '終日' : (e.time || ''), sort: e.allDay ? '00:00' : (e.time || '99'), kind: 'event', e })),
@@ -616,6 +619,7 @@ function renderToday() {
         <div class="row"><button class="btn">残す</button><span class="empty">1行に1つ。あなただけが見ます</span></div><div id="af-msg"></div>
       </form>
       ${(rs.length && has.length) || d < today() ? `<a class="go" href="../journal/?date=${d}" data-leave>手書き・試合の反省は日誌で ↗</a>` : ''}`);
+    if (UI.go === 'after' && my === dayReq) { UI.go = ''; clearGo(); const a = $('#t-after'); a.scrollIntoView({ block: 'center' }); a.classList.add('hl'); }
   }).catch(() => fail('#t-after'));
 }
 
@@ -894,7 +898,7 @@ async function renderAth(force) {
     return `<div class="rq" data-id="${it.id}"><div class="rh"><span class="k ${it.k === 'q' ? 'q' : ''}">${it.k === 'q' ? '❓ 質問' : '📝 記録'}</span><b>${who(name)}</b><span class="d">${md(it.date)}</span>${it.edited ? '<span class="chip w">✏️ 直した記録</span>' : ''}
         ${it.k === 'e' && !st.sent ? `<button class="seen" data-act="rqSeen" data-id="${it.id}">👀 見たよ（返事なし）</button>` : ''}</div>${body}${act}</div>`;
   };
-  el.innerHTML = `<h2 class="ph">🥋 選手 <button class="lock" data-act="names" aria-pressed="${UI.names}">${UI.names ? '🔓 名前を出しています（押すと隠す）' : '🔒 名前を出す'}</button></h2>
+  el.innerHTML = `<h2 class="ph">🥋 選手 <button class="lock" data-act="names" aria-pressed="${UI.names}">${UI.names ? '🔓 名前を出しています（押すと隠す）' : '🔒 名前を出す'}</button><button class="lock" id="jPush" data-act="push">🔔 通知</button></h2>
     <div class="pgrid"><div class="col">
       <section class="card sec"><h3>💬 返事まち <span class="word ${P.items.length ? 'bad' : 'good'}">${P.items.length ? P.items.length + '件' : 'なし'}</span><small class="empty" style="font-weight:700">記録 ${P.entries}・質問 ${P.questions}</small></h3>
         ${P.items.length ? P.items.map(card).join('') : '<div class="empty">返事まちはありません 🎉</div>'}
@@ -922,6 +926,8 @@ async function renderAth(force) {
         <div class="attl">${L.att.map((x) => `<span>${+x.d.slice(8)}</span>`).join('')}</div>
         <p class="empty" style="margin:6px 0 0">棒＝その日に出席した人数（いちばん多い日 ${maxAtt}人）</p>
       </section></div></div>`;
+  pushLabel();
+  goAth(P);
 }
 document.addEventListener('input', (e) => { const id = e.target.dataset?.rq; if (id) RQ[id] = { ...(RQ[id] || {}), open: true, text: e.target.value }; });
 async function rqSend(id, seenOnly) {
@@ -1052,6 +1058,43 @@ document.addEventListener('pointermove', (e) => { if (paintFrom) { e.preventDefa
 const paintEnd = () => { if (!paintFrom) return; const n = paintFrom.size; paintFrom = null; saveSet(); if (n) renderYear(); };
 document.addEventListener('pointerup', paintEnd); document.addEventListener('pointercancel', paintEnd);
 
+/* ---------- 通知（ホーム画面のアプリ「柔道」に届ける）と、通知から開いたときの行き先 ----------
+   鍵は柔道日誌の通知と同じ（jr_push）。device を「柔道の入口…」にして登録 → 練習のあと（本部）と選手の記録・質問（柔道ノートの push 関数）が届く
+   通知を押すと sw.js が ?tab=…&go=… の住所で開く → ここで、その中身へ直接行く（入口の最初の画面で止まらない） */
+const JPUSH_KEY = 'BBUqyBZ6I7GbeUH4m53lmuLcbO9Lqz6qzsbBxnxtNeMHr2ef9l1PXyWLAC8KdgKfPpYnhhHG25bJicYls828qe0';
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const b64u = (x) => { const p = '='.repeat((4 - x.length % 4) % 4), b = atob((x + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+let pushOnNow = false;
+async function pushLabel() {
+  try { if ('serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker.getRegistration('./'); pushOnNow = !!(reg && await reg.pushManager.getSubscription()); } } catch {}
+  const b = $('#jPush'); if (b) { b.textContent = pushOnNow ? '🔔 通知：オン' : '🔔 通知をオンにする'; b.setAttribute('aria-pressed', String(pushOnNow)); }
+}
+async function pushOn() {
+  if (isIOS && !standalone()) return toast('ホーム画面に追加した「柔道」から開くと、通知をオンにできます');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return toast('この端末では通知が使えません');
+  try {
+    if ((await Notification.requestPermission()) !== 'granted') return toast('通知が許可されませんでした（設定 → 通知 から変えられます）');
+    const reg = await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(JPUSH_KEY) });
+    const j = sub.toJSON();
+    const { error } = await sb().from('jr_push').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: '柔道の入口 ' + (isIOS ? 'iPhone/iPad ' : '') + (standalone() ? 'ホーム画面' : 'ブラウザ') }, { onConflict: 'owner,endpoint' });
+    if (error) throw error;
+    toast('🔔 通知をオンにしました（練習のあと・選手の記録と質問）'); pushLabel();
+  } catch { toast('通知をオンにできませんでした（電波を確かめて、もう一度）'); }
+}
+function clearGo() { try { const u = new URL(location.href); u.searchParams.delete('go'); history.replaceState(null, '', u.pathname + (u.search || '')); } catch {} }
+// 選手：通知から開いた記録・質問のところへ（返事の欄も開く）
+function goAth(P) {
+  const g = UI.go; if (!g || UI.tab !== 'ath') return;
+  UI.go = ''; clearGo();
+  const [k, a, b] = g.split(':');
+  const it = k === 'q' ? P.items.find((x) => x.k === 'q' && String(x.th.id) === g.slice(2)) : P.items.find((x) => x.k === 'e' && x.aid === a && x.date === b);
+  if (!it) { toast(k === 'q' ? 'この質問は、もう返事してあります' : 'この記録は、もう返事・見たよ がしてあります'); return; }
+  if (!RQ[it.id]) RQ[it.id] = { open: true, text: '' };
+  renderAth().then(() => { const c = $(`.rq[data-id="${it.id}"]`); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('hl'); } });
+}
+
 /* ---------- タブ ---------- */
 const TABS = ['today', 'make', 'ath', 'look'];
 function setTab(t) {
@@ -1096,6 +1139,7 @@ document.addEventListener('click', (e) => {
   if (act === 'tAppend') trayToJournal(a.dataset.id);
   // 選手
   if (act === 'names') { UI.names = !UI.names; renderAth(); }
+  if (act === 'push') { if (pushOnNow) toast('通知はオンです（止めるときは iPhone の 設定 → 通知 → 柔道）'); else pushOn(); }
   if (act === 'rqOpen') { RQ[a.dataset.id] = { open: true, text: '' }; renderAth().then(() => $(`[data-rq="${a.dataset.id}"]`)?.focus()); }
   if (act === 'rqClose') { delete RQ[a.dataset.id]; renderAth(); }
   if (act === 'rqCheck') { const st = RQ[a.dataset.id] || {}; if (!String(st.text || '').trim()) { toast('返事を書いてください'); return; } document.activeElement?.blur?.(); RQ[a.dataset.id] = { ...st, confirm: true }; renderAth(); }
@@ -1139,6 +1183,7 @@ document.addEventListener('visibilitychange', () => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { UI.day = d; UI.month = d.slice(0, 7); }
   const OLD = { cal: 'look', search: 'look', parts: 'make', players: 'ath', journal: 'today' };
   if (t === 'search') UI.look = 'search';
+  UI.go = String(q.get('go') || '').slice(0, 120);
   if (q.get('cal') === 'year') UI.look = 'year';
   JR.ready().then(() => setTab(TABS.includes(t) ? t : OLD[t] || 'today')); }
 </script>

@@ -33,19 +33,19 @@
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
   --f-num:"DM Mono",ui-monospace,Menlo,monospace;
   --r:14px;
-  --t-practice:#0e8f84; --t-match:#e8641b; --t-ref:#4a5a78; --t-sem:#c2337a; --t-exam:#8a5a2b; --t-travel:#2f6f3e; --t-other:#5d6578;
+  --t-practice:#0e8f84; --t-match:#e8641b; --t-ref:#4a5a78; --t-sem:#c2337a; --t-exam:#8a5a2b; --t-travel:#2f6f3e; --t-other:#5d6578; --t-me:#2f6bff;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0e1220; --card:#161b2b; --ink:#e7eaf3; --muted:#9aa3ba; --line:#283049; --soft:#1e2436;
   --accent:#9aa8ff; --accent-soft:#252c4d;
   --paid:#52c58f; --paid-soft:#173527; --due:#ff8378; --due-soft:#3a1d1c; --plan:#e2c065; --plan-soft:#352c14;
-  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#f08cc0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2;
+  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#f08cc0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2; --t-me:#7aa2ff;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e1220; --card:#161b2b; --ink:#e7eaf3; --muted:#9aa3ba; --line:#283049; --soft:#1e2436;
   --accent:#9aa8ff; --accent-soft:#252c4d;
   --paid:#52c58f; --paid-soft:#173527; --due:#ff8378; --due-soft:#3a1d1c; --plan:#e2c065; --plan-soft:#352c14;
-  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#f08cc0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2;
+  --t-practice:#5cc8d4; --t-match:#f0a060; --t-ref:#a5b4d6; --t-sem:#f08cc0; --t-exam:#d9a874; --t-travel:#7fcf92; --t-other:#a7afc2; --t-me:#7aa2ff;
   color-scheme:dark}
 *{box-sizing:border-box}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -343,7 +343,7 @@ td.r,th.r{text-align:right;font-family:var(--f-num)}
 .m.evt{background:var(--c)}
 .tsel{display:flex;align-items:center;gap:4px}
 .tsel select{width:auto;min-width:68px;padding:10px 8px}
-.tabs2{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:3px;gap:3px;margin-bottom:14px}
+.tabs2{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));background:var(--soft);border-radius:12px;padding:3px;gap:3px;margin-bottom:14px}
 .tabs2 button{border:0;background:none;border-radius:9px;padding:10px 4px;font-weight:700;color:var(--muted)}
 .tabs2 button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .ttl{font-size:20px;font-weight:700;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:8px 2px;background:transparent}
@@ -457,8 +457,8 @@ const WAZA_EN={'大外刈':'Osoto-gari','大内刈':'Ouchi-gari','小内刈':'Ko
   '受身':'Ukemi','打ち込み':'Uchikomi','乱取り':'Randori','組み手':'Grip fighting','体力づくり':'Conditioning','試合の作戦':'Match strategy'};
 const WAZA_GROUP_EN={'立ち技':'Standing (nage-waza)','寝技':'Groundwork (ne-waza)','その他':'Other'};
 const tMethod=m=>L(m,METHOD_EN[m]||m), tReason=r=>L(r==='こちらの都合'?'自分の予定と重なった':r,REASON_EN[r]||r), tWaza=w=>L(w,WAZA_EN[w]||w);
-const EVT=[['practice','練習','Practice','--t-practice'],['match','試合・大会','Tournament','--t-match'],['referee','審判','Refereeing','--t-ref'],['seminar','講習会','Clinic','--t-sem'],['exam','昇段審査','Promotion exam','--t-exam'],['travel','遠征','Travel','--t-travel'],['other','その他','Other','--t-other']];
-const evtInfo=t=>EVT.find(x=>x[0]===t)||EVT[6];
+const EVT=[['practice','練習','Practice','--t-practice'],['match','試合・大会','Tournament','--t-match'],['referee','審判','Refereeing','--t-ref'],['seminar','講習会','Clinic','--t-sem'],['exam','昇段審査','Promotion exam','--t-exam'],['travel','遠征','Travel','--t-travel'],['other','その他','Other','--t-other'],['personal','個人の予定','Personal','--t-me']];
+const evtInfo=t=>EVT.find(x=>x[0]===t)||EVT.find(x=>x[0]==='other');
 const evtName=t=>{const e=evtInfo(t);return L(e[1],e[2])};
 const evtColor=t=>`var(${evtInfo(t)[3]})`;
 
@@ -748,7 +748,9 @@ const ICON={
   stu:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.3 0 4 1.5 4.6 4"/></svg>',
   money:'<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></svg>'};
 const TABS=()=>[['home',L('ホーム','Home')],['cal',L('カレンダー','Calendar')],['stu',L('生徒','Students')],['money',L('売上','Income')]];
-const FILTERS=()=>[['all',L('すべて','All')],['lesson',L('プライベート','Private')],['event',L('柔道の予定','Judo events')]];
+const FILTERS=()=>[['all',L('すべて','All')],['lesson',L('プライベート','Private')],['event',L('柔道の予定','Judo events')],['me',L('個人','Personal')]];
+const isMe=e=>e.type==='personal';
+const MEQ=()=>[['✂️',L('ヘアカット','Haircut')],['🍽',L('ごはん','Dinner')],['🏥',L('病院','Doctor')],['🛒',L('買い物','Shopping')],['☕',L('会う約束','Meet up')]];
 const brand=()=>`<div class="brand">My schedule<small>${L('プライベートレッスン・柔道','PRIVATE LESSONS · JUDO')}</small></div>`;
 
 function render(){
@@ -840,7 +842,7 @@ function home(){
       <section class="card"><h2>${L('次の予定','Coming up')} <button class="btn sm ghost" data-act="tab" data-v="cal">${L('カレンダー','Calendar')}</button></h2>
         <div style="margin-bottom:6px">${segHtml('hfilter',UI.hfilter)}</div>
         ${upcoming.length?upcoming.map(it=>itemRow(it,true)).join(''):`<div class="empty">${UI.hfilter==='lesson'?L('プライベートレッスンの予定はありません。','No private lessons scheduled.'):UI.hfilter==='event'?L('柔道の予定はありません。','No judo events scheduled.'):L('予定はまだありません。「＋ 予定」から入れられます。','Nothing scheduled yet. Use “＋ Event” to add one.')}</div>`}
-        <div style="margin-top:8px"><button class="btn sm ghost" data-act="newEvent" data-kind="${UI.hfilter==='event'?'event':'lesson'}">${UI.hfilter==='event'?L('＋ 柔道の予定を追加','＋ Add judo event'):L('＋ 予定を追加','＋ Add event')}</button></div></section>
+        <div style="margin-top:8px"><button class="btn sm ghost" data-act="newEvent" data-kind="${UI.hfilter==='event'?'event':UI.hfilter==='me'?'personal':'lesson'}">${UI.hfilter==='event'?L('＋ 柔道の予定を追加','＋ Add judo event'):UI.hfilter==='me'?L('＋ 個人の予定を追加','＋ Add personal event'):L('＋ 予定を追加','＋ Add event')}</button></div></section>
     </div>
     <div style="display:grid;gap:14px">
       <section class="card"><h2>${L('まだいただいていない代金','Payments due')} <b>${money(dueTotal)}</b></h2>${dueHtml||`<div class="empty">${L('未払いはありません。','Nothing unpaid.')}</div>`}</section>
@@ -853,8 +855,8 @@ function home(){
 /* 予定の一覧（レッスン＋柔道の予定） */
 function itemsOn(date,filter=UI.filter){
   const out=[];
-  if(filter!=='event')dedupe(sortL(S.lessons.filter(l=>l.date===date&&group(l).some(x=>x.status!=='cancelled')))).forEach(l=>out.push({kind:'lesson',o:l,allDay:false,start:toMin(l.time),end:toMin(l.time)+l.dur,label:shortName(names(group(l))),cls:stateOf(l)}));
-  if(filter!=='lesson')S.events.filter(e=>e.date===date||(e.allDay&&e.edate&&e.date<=date&&date<=e.edate)).forEach(e=>out.push({kind:'event',o:e,allDay:e.allDay,start:e.allDay?-1:toMin(e.time),end:e.allDay?-1:toMin(e.time)+e.dur,label:e.title,cls:'evt',c:evtColor(e.type)}));
+  if(filter!=='event'&&filter!=='me')dedupe(sortL(S.lessons.filter(l=>l.date===date&&group(l).some(x=>x.status!=='cancelled')))).forEach(l=>out.push({kind:'lesson',o:l,allDay:false,start:toMin(l.time),end:toMin(l.time)+l.dur,label:shortName(names(group(l))),cls:stateOf(l)}));
+  if(filter!=='lesson')S.events.filter(e=>(e.date===date||(e.allDay&&e.edate&&e.date<=date&&date<=e.edate))&&(filter==='me'?isMe(e):filter==='event'?!isMe(e):true)).forEach(e=>out.push({kind:'event',o:e,allDay:e.allDay,start:e.allDay?-1:toMin(e.time),end:e.allDay?-1:toMin(e.time)+e.dur,label:e.title,cls:'evt',c:evtColor(e.type)}));
   return out.sort((a,b)=>a.start-b.start);
 }
 const timeRange=it=>it.allDay?L('終日','All day'):`${fromMin(it.start)}–${fromMin(it.end)}`;
@@ -891,13 +893,13 @@ function legend(withEvents){
 }
 
 /* 12/15 色の月（本人が選んだ ②）。色は種類で分け、お金の状態は小さな印で残す */
-const BD_COL={lesson:'#6b4fd8',practice:'#0e8f84',match:'#e8641b',seminar:'#c2337a',referee:'#4a5a78',exam:'#8a5a2b',travel:'#2f6f3e',other:'#5d6578'};
+const BD_COL={personal:'#2f6bff',lesson:'#6b4fd8',practice:'#0e8f84',match:'#e8641b',seminar:'#c2337a',referee:'#4a5a78',exam:'#8a5a2b',travel:'#2f6f3e',other:'#5d6578'};
 const bdCol=it=>it.kind==='lesson'?BD_COL.lesson:(BD_COL[it.o.type]||BD_COL.other);
 const isRest=e=>/^\s*[（(]\s*(休み|休|off|cancel)/i.test(e.title||'');
 // その日の予定（キャンセルしたレッスンも灰色のしまで出す）
 function bdItems(d){
   const its=itemsOn(d);
-  if(UI.filter!=='event')dedupe(sortL(S.lessons.filter(l=>l.date===d&&group(l).every(x=>x.status==='cancelled')))).forEach(l=>its.push({kind:'lesson',o:l,allDay:false,start:toMin(l.time),end:toMin(l.time)+l.dur,label:shortName(names(group(l))),cx:true}));
+  if(UI.filter!=='event'&&UI.filter!=='me')dedupe(sortL(S.lessons.filter(l=>l.date===d&&group(l).every(x=>x.status==='cancelled')))).forEach(l=>its.push({kind:'lesson',o:l,allDay:false,start:toMin(l.time),end:toMin(l.time)+l.dur,label:shortName(names(group(l))),cx:true}));
   its.forEach(it=>{if(it.kind==='event'&&isRest(it.o))it.cx=true});
   return its.sort((a,b)=>a.start-b.start);
 }
@@ -956,7 +958,7 @@ function boardView(){
   const tours=S.events.filter(e=>['match','seminar','exam'].includes(e.type)&&(e.edate||e.date)>=t&&!e.deadline).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,innerWidth<700?5:6);
   const tourBox=`<div class="bd-box bd-tour"><h4>🏆 ${L('大会・講習','Tournaments & clinics')} <small>${L('あと何日','days to go')}</small></h4>${tours.length?`<div class="bd-tlist">${tours.map(e=>{const n=Math.max(0,dayDiff(t,e.date)), c=BD_COL[e.type];
     return `<button class="bd-tr ${/仮|TBD|tentative/i.test(e.title)?'tent':''} ${n<=10?'soon':''}" style="--c:${c}" data-act="openEvent" data-id="${e.id}"><div class="dt">${md(e.date)}<small>${e.edate?'〜'+md(e.edate):dow(e.date)}</small></div><div class="nm">${esc(e.title)}<small>${esc(e.place||evtName(e.type))}</small></div><div class="left">${n?L(`あと${n}日`,`${n}d`):L('今日','Today')}</div></button>`}).join('')}</div>`:`<div class="empty">${L('予定はまだありません。','Nothing yet.')}</div>`}</div>`;
-  const leg=`<div class="bd-leg"><span class="lg" style="--c:${BD_COL.lesson}">${L('レッスン','Lesson')}</span><span class="lg" style="--c:${BD_COL.practice}">${L('柔道の練習','Practice')}</span><span class="lg" style="--c:${BD_COL.match}">${L('大会','Tournament')}</span><span class="lg" style="--c:${BD_COL.seminar}">${L('講習','Clinic')}</span><span class="lg bd-x" style="--c:#999">${L('キャンセル','Cancelled')}</span><span>${L('お金：','Pay: ')}<span class="bd-pm due">${L('未','$')}</span> ${L('未払い','unpaid')} ・ <span class="bd-pm" style="box-shadow:inset 0 0 0 1px var(--line)">${L('券','P')}</span> ${L('回数券','pack')} ・ ✓ ${L('支払い済み','paid')} ・ ${L('点線のわく＝記録がまだ','outlined = not logged yet')}</span></div>`;
+  const leg=`<div class="bd-leg"><span class="lg" style="--c:${BD_COL.lesson}">${L('レッスン','Lesson')}</span><span class="lg" style="--c:${BD_COL.practice}">${L('柔道の練習','Practice')}</span><span class="lg" style="--c:${BD_COL.match}">${L('大会','Tournament')}</span><span class="lg" style="--c:${BD_COL.seminar}">${L('講習','Clinic')}</span><span class="lg" style="--c:${BD_COL.personal}">${L('個人','Personal')}</span><span class="lg bd-x" style="--c:#999">${L('キャンセル','Cancelled')}</span><span>${L('お金：','Pay: ')}<span class="bd-pm due">${L('未','$')}</span> ${L('未払い','unpaid')} ・ <span class="bd-pm" style="box-shadow:inset 0 0 0 1px var(--line)">${L('券','P')}</span> ${L('回数券','pack')} ・ ✓ ${L('支払い済み','paid')} ・ ${L('点線のわく＝記録がまだ','outlined = not logged yet')}</span></div>`;
   return `<div class="bd">${nextBox}${todayBox}${tourBox}${bdMonth()}${leg}</div>`;
 }
 // 月の表を画面の残りの高さに合わせ、入りきらない日は「＋◯」にする
@@ -1407,7 +1409,8 @@ const tzOn=(d,tz)=>tripAsk(d)?tz:homeTz();
 function lastTimeOf(sid){const l=sortL(S.lessons.filter(x=>x.sid===sid&&x.status!=='cancelled')).pop();return l?l.time:null}
 function eventForm(o={}){
   const ev=o.ev;
-  const tab=ev?'event':(o.kind||(UI.tab==='cal'&&UI.filter==='event'?'event':UI.tab==='home'&&UI.hfilter==='event'?'event':'lesson'));
+  const fk=UI.tab==='cal'?UI.filter:UI.tab==='home'?UI.hfilter:'';
+  const tab=ev?(isMe(ev)?'personal':'event'):(o.kind||(fk==='event'?'event':fk==='me'?'personal':'lesson'));
   const pr=o.pair?S.pairs.find(p=>p.id===o.pair):null;
   const sid0=pr?null:(o.sid||(UI.tab==='stu'&&UI.sid)||null);
   const pf=o.prefill||null;
@@ -1416,21 +1419,22 @@ function eventForm(o={}){
   const time=ev?.time||pf?.time||o.time||(firstSid&&lastTimeOf(firstSid))||'16:00';
   F.tdur=ev?(ev.dur||60):pf?(pf.dur||120):(sid0?stu(sid0).dur:60);
   const evx=ev||pf||{};
-  F.e={tab,ev,pf,dlSel:new Set((pf?.info?.deadlines||[]).map((_,i)=>i)),sids:pr?pairMembers(pr).map(s=>s.id):sid0?[sid0]:[],type:evx.type||'practice',timeFixed:!!(ev||o.time)};
+  F.e={tab,ev,pf,dlSel:new Set((pf?.info?.deadlines||[]).map((_,i)=>i)),sids:pr?pairMembers(pr).map(s=>s.id):sid0?[sid0]:[],type:tab==='personal'?'personal':(evx.type&&evx.type!=='personal'?evx.type:'practice'),timeFixed:!!(ev||o.time)};
   F.confirmDelE=false;
   const later=ev?laterInSeries(ev):[];
   const places=recentPlaces();
   const RP=[['none',L('しない','None')],['weekly',L('毎週','Weekly')],['biweekly',L('隔週','Every 2 wks')],['monthly',L('毎月','Monthly')],['daily',L('毎日','Daily')]];
-  openSheet(ev?L('柔道の予定を編集','Edit judo event'):L('予定を追加','Add event'),`
-    ${ev?'':`<div class="tabs2"><button data-act="eTab" data-v="lesson" aria-pressed="${tab==='lesson'}">${L('プライベートレッスン','Private lesson')}</button><button data-act="eTab" data-v="event" aria-pressed="${tab==='event'}">${L('柔道の予定','Judo event')}</button></div>`}
+  openSheet(ev?(isMe(ev)?L('個人の予定を編集','Edit personal event'):L('柔道の予定を編集','Edit judo event')):L('予定を追加','Add event'),`
+    ${ev?'':`<div class="tabs2"><button data-act="eTab" data-v="lesson" aria-pressed="${tab==='lesson'}">${L('プライベートレッスン','Private lesson')}</button><button data-act="eTab" data-v="event" aria-pressed="${tab==='event'}">${L('柔道の予定','Judo event')}</button><button data-act="eTab" data-v="personal" aria-pressed="${tab==='personal'}">${L('個人の予定','Personal')}</button></div>`}
     <div class="only-lesson">
       <div class="fld"><span class="lb">${L('だれと','Who')}</span><div id="e-pairs">${pairChips('ePair',F.e.sids)}</div><div class="chips">${studentsSorted().map(x=>`<button class="chip" data-act="eStu" data-id="${x.id}" aria-pressed="${F.e.sids.includes(x.id)}">${esc(x.name)}</button>`).join('')||`<span class="hint">${L('先に「生徒」タブで生徒を追加してください。','Add a student in the Students tab first.')}</span>`}</div></div>
     </div>
     <div class="only-event">
-      ${!ev&&!pf?`<button class="btn block ghost" data-act="importOpen" style="margin-bottom:14px">${L('案内（PDF・スクショ・文章）から自動で入れる','Fill in from a flyer, screenshot or text')}</button>`:''}
+      ${!ev&&!pf?`<button class="btn block ghost only-judo" data-act="importOpen" style="margin-bottom:14px">${L('案内（PDF・スクショ・文章）から自動で入れる','Fill in from a flyer, screenshot or text')}</button>`:''}
       ${pf?aiPreview(pf):''}${ev&&(ev.info||ev.files?.length)?infoCard(ev):''}
       <div class="fld"><input class="ttl" id="e-title" maxlength="120" placeholder="${L('タイトル（例：チーム練習）','Title (e.g. Team practice)')}" value="${esc(evx.title||'')}" aria-label="${L('タイトル','Title')}"></div>
-      <div class="fld"><div class="chips">${EVT.map(([k,,,c])=>`<button class="chip typechip" style="--c:var(${c})" data-act="eType" data-v="${k}" aria-pressed="${F.e.type===k}">${evtName(k)}</button>`).join('')}</div></div>
+      <div class="fld only-me"><div class="chips">${MEQ().map(([ic,t])=>`<button class="chip" data-act="meQuick" data-v="${esc(t)}">${ic} ${esc(t)}</button>`).join('')}</div></div>
+      <div class="fld only-judo"><div class="chips">${EVT.filter(([k])=>k!=='personal').map(([k,,,c])=>`<button class="chip typechip" style="--c:var(${c})" data-act="eType" data-v="${k}" aria-pressed="${F.e.type===k}">${evtName(k)}</button>`).join('')}</div></div>
     </div>
     <div class="whenbox">
       <div class="drow"><span class="lb" style="width:100%">${L('いつ','When')}</span>
@@ -1461,7 +1465,11 @@ function eventForm(o={}){
 }
 function refreshEv(){
   updTzBox('e');
-  const E=F.e, isL=E.tab==='lesson';
+  const E=F.e, isL=E.tab==='lesson', me=E.tab==='personal';
+  document.querySelectorAll('.only-judo').forEach(x=>x.hidden=me);
+  document.querySelectorAll('.only-me').forEach(x=>x.hidden=!me);
+  const pl=g('e-place');if(pl)pl.placeholder=me?L('例：美容院・お店の名前','e.g. salon, restaurant'):L('例：WJA道場','e.g. WJA Dojo');
+  const tt=g('e-title');if(tt)tt.placeholder=me?L('タイトル（例：ヘアカット・〇〇さんとごはん）','Title (e.g. Haircut, dinner with …)'):L('タイトル（例：チーム練習）','Title (e.g. Team practice)');
   document.querySelectorAll('.only-lesson').forEach(x=>x.hidden=!isL);
   document.querySelectorAll('.only-event').forEach(x=>x.hidden=isL);
   const allDay=!isL&&g('e-allday').checked;
@@ -1905,7 +1913,7 @@ document.addEventListener('click',e=>{
     case 'hfilter':UI.hfilter=v;render();break;
     case 'newEvent':eventForm({date:b.dataset.date,sid:b.dataset.sid,kind:b.dataset.kind,pair:b.dataset.pair});break;
     case 'openEvent':eventForm({ev:S.events.find(x=>x.id===id)});break;
-    case 'eTab':F.e.tab=v;document.querySelectorAll('[data-act="eTab"]').forEach(x=>x.setAttribute('aria-pressed',x===b));refreshEv();break;
+    case 'eTab':F.e.tab=v;if(v==='personal')F.e.type='personal';else if(F.e.type==='personal')F.e.type='practice';document.querySelectorAll('[data-act="eTab"]').forEach(x=>x.setAttribute('aria-pressed',x===b));refreshEv();break;
     case 'eDate':g('e-date').value=addDays(today(),+v);refreshEv();break;
     case 'rpPick':g('rp').value=v;document.querySelectorAll('[data-act="rpPick"]').forEach(x=>x.setAttribute('aria-pressed',x===b));refreshEv();break;
     case 'rpStep':{const c=g('rp-count');c.value=Math.min(150,Math.max(2,(+c.value||10)+ +v));refreshEv();break}
@@ -1944,6 +1952,7 @@ document.addEventListener('click',e=>{
     case 'eType':{const old=evtName(F.e.type);F.e.type=v;document.querySelectorAll('[data-act="eType"]').forEach(x=>x.setAttribute('aria-pressed',x===b));
       const t=g('e-title');if(!t.value.trim()||t.value===old)t.value=evtName(v);break}
     case 'saveEvent':saveEvent();break;
+    case 'meQuick':{const t=g('e-title');t.value=v;t.focus();break}
     case 'delEvent':{
       const later=laterInSeries(F.e.ev);
       const doDel=sc=>{const ids=[F.e.ev.id,...(sc==='after'?later.map(x=>x.id):[])];const gone=S.events.filter(x=>ids.includes(x.id));S.events=S.events.filter(x=>!ids.includes(x.id));dropFiles(gone);run(()=>{save();closeSheet();render()},L('予定を消しました','Event deleted'),ids.length>1?L(`${ids.length}件`,`${ids.length} events`):'')};
