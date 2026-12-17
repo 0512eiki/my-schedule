@@ -6,17 +6,21 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="柔道">
-<meta name="theme-color" content="#eef0f6">
+<meta name="theme-color" content="#d3c7e6">
 <link rel="apple-touch-icon" href="../journal/icon-180.png">
 <link rel="icon" href="../journal/icon.svg">
 <title>柔道の入口</title>
 <!--
   柔道の入口（12/8 本人の決定「C：柔道日誌 × My schedule × 柔道ノートを1つの入口に」）
-  ・入れるのはコーチだけ。ログインは柔道日誌の cloud.js をそのまま使う（My schedule と同じ ID・同じログイン・コーチか確かめる）
-  ・中身はなるべく今のアプリを呼び出す：日誌のデータは JR.fetch('api/…')（柔道日誌と同じ入口）、日誌を書くのは日誌の画面そのもの（iframe）、
-    My schedule も画面そのもの（iframe）。この入口が自分で作るのは「1日のページ」「月のまとめ」「さがす」だけ
-  ・🔒 もれない約束：柔道ノートの表（entries・feedback・threads・messages・profiles）は「読むだけ」。この入口から柔道ノートへ書く処理はない
-    （kn() だけが柔道ノートを読む。select しか使わない）。選手の名前はこの画面（コーチ）だけに出し、ふだんはたたんでおく
+  12/17 本人の決定 A：「やりたいこと別の4つ」に作りなおす（案：honbu/work/柔道つなぐ案/見やすく案_iPad横.png）
+  ・タブは ☀️ きょう／📝 練習を作る／🥋 選手／🔍 ふりかえる。アプリの名前で分けない。アプリの中にアプリを出さない（iframe はやめた）
+    → 手書き・試合の反省・予定を直すなど、どうしても元のアプリが要る所だけ、そのアプリへ移る（↗）
+  ・🧩 ピースは柔道日誌のピース（型の表の特別な1行 id 'jr-pieces'・12/10 本人が決めた形）を正にする。入口の前の「部品箱」
+    （ms_items kind=judo の parts）は、はじめて開いたときに同じ名前を重ねずにピースへ移す（parts は消さない）
+  ・入れるのはコーチだけ。ログインは柔道日誌の cloud.js をそのまま使う（My schedule と同じ ID・コーチか確かめる）
+  ・🔒 もれない約束：柔道日誌の中身を柔道ノートの表に書かない。柔道ノートに書くのは「コーチの返事」だけで、
+    柔道ノートのコーチ画面と同じ表・同じ形（feedback の upsert/update・messages の insert・push の通知）。選手・保護者に見える物は足さない
+    選手の名前はこの画面（コーチ）だけで、「🔒 名前を出す」を押した時だけ出す
 -->
 <script>
 /* 2本指の拡大を止める（柔道日誌・My schedule と同じ） */
@@ -24,282 +28,305 @@
 document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},{passive:false})})();
 </script>
 <style>
+/* 色：My schedule のホーム（12/17 本人が選んだ A）と同じ。少し暗めのラベンダーの地＋黒＋ブルー */
 :root{
-  --acc:#3552d4; --acc-2:#8b5cf6;
-  --b1:rgba(129,140,248,.55); --b2:rgba(196,181,253,.50); --b3:rgba(125,211,252,.40);
-  --grad:linear-gradient(135deg,var(--acc),var(--acc-2));
-  --text:#151827; --dim:#5b6072; --faint:#8a8fa0; --base:#eef0f6;
-  --panel:rgba(255,255,255,.66); --glass-bd:rgba(255,255,255,.8); --hi:inset 0 1px 0 rgba(255,255,255,.9);
-  --shadow:0 10px 30px rgba(40,50,90,.12); --line:rgba(30,40,80,.10); --line2:rgba(30,40,80,.20);
-  --good:#1f8a4c; --warn:#b86e00; --bad:#cf3434;
-  --c-ms:#2f7de1; --c-menu:#1f8a4c; --c-refl:#8b5cf6; --c-note:#e07a1f;
-  --radius:18px;
+  --bg:#d3c7e6; --card:rgba(255,255,255,.80); --ink:#0d0d12; --dim:#4b4560; --faint:#7a7290; --line:#d9cfec; --line2:#bfb0dc; --soft:#ede7f8;
+  --acc:#2f6bff; --lav:#bfaef5; --good:#1f8a4c; --warn:#b06500; --bad:#c4152a;
+  /* cloud.js のログイン画面が使う名前 */
+  --text:var(--ink); --base:var(--bg); --b1:rgba(191,174,245,.55); --b2:rgba(255,255,255,.35); --b3:rgba(47,107,255,.12);
+  --grad:linear-gradient(135deg,#0d0d12,#2f6bff); --panel:var(--card); --glass-bd:rgba(255,255,255,.8);
+  --radius:18px; --tabh:66px;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
-  --tabh:64px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;height:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior:none}
-body{font-family:var(--sans);color:var(--text);background:var(--base);-webkit-text-size-adjust:100%}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:
-  radial-gradient(900px 620px at 6% -10%,var(--b1),transparent 58%),
-  radial-gradient(820px 640px at 108% 8%,var(--b2),transparent 55%),
-  radial-gradient(760px 600px at 50% 118%,var(--b3),transparent 58%)}
-button,input{font:inherit;color:inherit}
+body{font-family:var(--sans);color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%;font-size:16px}
+button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-@media (max-width:820px),(pointer:coarse){input{font-size:16px!important}}
-/* ログイン画面（cloud.js が使う形） */
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em}
+@media (max-width:820px),(pointer:coarse){input,textarea{font-size:16px!important}}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.02em}
 .brand i{width:26px;height:26px;border-radius:8px;background:var(--grad);display:inline-block}
-.card,.glass{background:var(--panel);border:1px solid var(--glass-bd);border-radius:var(--radius);box-shadow:var(--shadow),var(--hi);
-  -webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
-.btn{border:0;border-radius:12px;background:var(--grad);color:#fff;font-weight:700;padding:10px 16px}
-.lnk{border:0;background:none;color:var(--acc);font-weight:700;padding:0}
+.card,.glass{background:var(--card);border:0;border-radius:var(--radius);box-shadow:0 2px 0 rgba(13,13,18,.06);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.btn{border:0;border-radius:12px;background:var(--ink);color:#fff;font-weight:800;padding:11px 16px;font-size:16px}
+.btn.blue{background:var(--acc)}
+.btn.sub{background:#fff;color:var(--ink);border:1px solid var(--line2)}
+.lnk{border:0;background:none;color:var(--acc);font-weight:800;padding:0;font-size:15px}
+.empty{color:var(--faint);font-size:15px}
+.err{color:var(--bad);font-size:15px;font-weight:700}
+.ok{color:var(--good);font-size:15px;font-weight:800;margin-top:8px}
 
 /* 枠 */
-.app{min-height:100%;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(var(--tabh) + env(safe-area-inset-bottom) + 18px)}
-.top{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
-.top .brand{font-size:19px}
-.top .sp{flex:1}
-.who{font-size:12px;color:var(--faint)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);
-  padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:rgba(255,255,255,.82);border-top:1px solid var(--line);
+.app{min-height:100%;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(var(--tabh) + env(safe-area-inset-bottom) + 18px)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+  padding:6px 8px calc(env(safe-area-inset-bottom) + 6px);background:rgba(233,226,245,.94);border-top:1px solid var(--line2);
   -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-.tabbar button{border:0;background:none;display:grid;justify-items:center;gap:2px;padding:6px 0;border-radius:12px;color:var(--dim);font-size:11.5px;font-weight:700}
-.tabbar button b{font-size:21px;line-height:1}
-.tabbar button[aria-current="true"]{color:var(--acc);background:rgba(53,82,212,.09)}
-/* iPad 横・広い画面：タブを左に立てる */
+.tabbar .tb-brand,.tabbar .tb-who{display:none}
+.tabbar button{border:0;background:none;display:grid;justify-items:center;gap:2px;padding:6px 0;border-radius:14px;color:var(--dim);font-size:13px;font-weight:800}
+.tabbar button b{font-size:23px;line-height:1}
+.tabbar button[aria-current="true"]{color:#fff;background:var(--ink)}
 @media (min-width:900px){
-  .tabbar{top:0;right:auto;bottom:0;width:92px;grid-template-columns:1fr;grid-auto-rows:min-content;align-content:start;gap:6px;
-    padding:calc(env(safe-area-inset-top) + 70px) 8px 12px;border-top:0;border-right:1px solid var(--line)}
-  .tabbar button{padding:10px 0;font-size:12px}
-  .app{padding-left:110px;padding-bottom:24px;padding-right:20px}
+  .tabbar{top:0;right:auto;bottom:0;width:104px;grid-template-columns:1fr;grid-auto-rows:min-content;align-content:start;gap:8px;
+    padding:calc(env(safe-area-inset-top) + 14px) 10px 12px;border-top:0;border-right:1px solid var(--line2)}
+  .tabbar .tb-brand{display:grid;justify-items:center;gap:4px;font-weight:900;font-size:14px;margin-bottom:10px}
+  .tabbar .tb-brand i{width:30px;height:30px;border-radius:9px;background:var(--grad)}
+  .tabbar .tb-who{display:block;position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);text-align:center;font-size:11px;color:var(--faint);line-height:1.5}
+  .tabbar button{padding:12px 0;font-size:14px}
+  .app{padding-left:118px;padding-bottom:16px;padding-right:16px}
 }
 .pane[hidden]{display:none!important}
-.frame{position:fixed;inset:0 0 calc(var(--tabh) + env(safe-area-inset-bottom)) 0;z-index:40;background:var(--base)}
-.frame iframe{width:100%;height:100%;border:0;display:block}
-@media (min-width:900px){.frame{inset:0 0 0 92px}}
-.frame-bar{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:2;display:flex;gap:8px}
-.frame-bar button{border:1px solid var(--line2);background:rgba(255,255,255,.9);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+h2.ph{font-size:22px;margin:2px 2px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h2.ph small{font-size:14px;color:var(--dim);font-weight:700}
+.sec{padding:14px 16px;min-width:0}
+.sec h3{margin:0 0 10px;font-size:18px;font-weight:900;display:flex;align-items:center;gap:8px}
+.sec h3::before{content:"";flex:none;width:5px;height:20px;border-radius:3px;background:var(--acc)}
+.sec h3 .act{margin-left:auto;font-size:14px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:800;background:#fff;color:var(--ink);border:0}
+.chip{display:inline-block;font-size:13px;border-radius:999px;padding:2px 9px;background:rgba(31,138,76,.12);color:var(--good);font-weight:800}
+.chip.x{background:rgba(196,21,42,.1);color:var(--bad)}
+.chip.w{background:rgba(176,101,0,.12);color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.seg{display:inline-grid;grid-auto-flow:column;gap:3px;background:var(--soft);border-radius:14px;padding:4px}
+.seg button{border:0;background:none;border-radius:11px;padding:8px 14px;font-size:15px;font-weight:800;color:var(--dim)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.nav{width:46px;height:46px;border-radius:14px;border:0;background:rgba(255,255,255,.16);font-size:18px;font-weight:900;color:#fff;flex:none}
+.toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:60;background:rgba(13,13,18,.94);color:#fff;border-radius:999px;padding:10px 18px;font-size:15px;font-weight:800;pointer-events:none;max-width:90vw}
+.undo{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:61;background:rgba(13,13,18,.94);color:#fff;border-radius:16px;padding:8px 8px 8px 16px;font-size:15px;font-weight:800;display:flex;gap:12px;align-items:center;max-width:92vw}
+.undo[hidden],.toast[hidden]{display:none}
+.undo button{border:0;border-radius:10px;background:var(--lav);color:var(--ink);font-weight:900;padding:8px 14px}
+@media (min-width:900px){.toast,.undo{bottom:24px;left:calc(50% + 52px)}}
 
-/* 1日のページ */
-.dayhead{display:flex;align-items:center;gap:8px;margin:0 0 12px}
-.dayhead h1{margin:0;font-size:22px;letter-spacing:.01em;flex:1;text-align:center}
-.dayhead h1 small{display:block;font-size:12px;color:var(--faint);font-weight:600;margin-top:2px}
-.nav{width:44px;height:44px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.75);font-size:18px;font-weight:800;color:var(--acc)}
-.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:rgba(53,82,212,.1);color:var(--acc);border:0}
-.grid{display:grid;gap:12px}
-@media (min-width:900px){.grid.day{grid-template-columns:1fr 1fr;align-items:start}.grid.day .col{display:grid;gap:12px}}
-/* iPhone：1列で 予定 → メニュー → 振り返り → 柔道ノート の順 */
-@media (max-width:899px){.grid.day .col{display:contents}#s-ms{order:1}#s-menu{order:2}#s-refl{order:3}#s-note{order:4}}
-.sec{padding:14px 16px}
-.sec h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
-.sec h2 .tag{width:10px;height:10px;border-radius:3px;display:inline-block}
-.sec h2 .act{margin-left:auto;font-size:12.5px}
-.empty{color:var(--faint);font-size:13.5px}
-.ev{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
-.ev:first-of-type{border-top:0}
-.ev .t{font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;color:var(--dim)}
-.ev .n{font-weight:700;font-size:14.5px}
-.ev .m{font-size:12.5px;color:var(--dim);margin-top:2px}
-.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.chip{font-size:11.5px;border-radius:999px;padding:2px 8px;background:rgba(31,138,76,.1);color:var(--good);font-weight:700}
-.chip.x{background:rgba(207,52,52,.1);color:var(--bad)}
-.menu{margin-top:2px}
-.menu+.menu{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line2)}
-.menu .mh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.menu .mh b{font-size:14.5px}
-.menu .mh span{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
-ol.items{margin:8px 0 0;padding:0;list-style:none;counter-reset:i}
-ol.items li{counter-increment:i;display:grid;grid-template-columns:26px 1fr auto;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+/* ☀️ きょう */
+.band{display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:18px;padding:8px 10px;margin:0 0 12px;min-height:64px}
+.band .bd{flex:1;min-width:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.band .bd b{font-size:22px;font-weight:900;letter-spacing:.01em;white-space:nowrap}
+.band .bs{font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:0;background:none;color:#fff;padding:0;text-align:left}
+.band .bs small{font-weight:700;color:#cfc6e6;font-size:13px}
+.band .back{border:0;background:var(--lav);color:var(--ink);border-radius:999px;padding:5px 12px;font-weight:900;font-size:14px}
+.phc{display:inline-block;border-radius:8px;padding:2px 10px;color:#fff;font-weight:900;font-size:14px}
+.phc.build{background:var(--ph-build)}.phc.peak{background:var(--ph-peak)}.phc.rest{background:var(--ph-rest)}.phc.match{background:var(--ph-match)}
+.tgrid{display:grid;gap:12px}
+@media (min-width:900px){
+  .tgrid{grid-template-columns:1fr 1.15fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);height:calc(100vh - env(safe-area-inset-top) - 12px - 76px - 16px);height:calc(100dvh - env(safe-area-inset-top) - 12px - 76px - 16px);min-height:520px}
+  .tgrid > .sec{overflow:auto;overscroll-behavior:contain}
+  #t-flow{grid-column:1;grid-row:1}#t-menu{grid-column:2;grid-row:1 / span 1}#t-ath{grid-column:1;grid-row:2}#t-after{grid-column:2;grid-row:2}
+}
+.ev{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.ev:first-child{border-top:0}
+.ev .t{font-variant-numeric:tabular-nums;font-weight:900;font-size:17px}
+.ev .n{font-weight:800;font-size:17px}
+.ev .m{font-size:14px;color:var(--dim);margin-top:2px}
+.ev.past{opacity:.55}
+.ev.now .t{color:var(--acc)}
+.menu+.menu{margin-top:12px;padding-top:10px;border-top:2px dashed var(--line2)}
+.menu .mh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+.menu .mh b{font-size:17px}
+.menu .mh span{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+ol.items{margin:0;padding:0;list-style:none;counter-reset:i}
+ol.items li{counter-increment:i;display:grid;grid-template-columns:30px minmax(0,1fr) 40px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:17px}
 ol.items li:first-child{border-top:0}
-ol.items li::before{content:counter(i);width:22px;height:22px;border-radius:7px;background:rgba(31,138,76,.12);color:var(--good);font-size:12px;font-weight:800;display:grid;place-items:center}
-ol.items li em{font-style:normal;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
-ol.items li small{grid-column:2/4;color:var(--dim);font-size:12.5px;margin-top:-2px}
-ul.pts{margin:0;padding:0;list-style:none}
-ul.pts li{padding:7px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.55}
+ol.items li::before{content:counter(i);width:26px;height:26px;border-radius:8px;background:var(--soft);color:var(--acc);font-size:14px;font-weight:900;display:grid;place-items:center}
+ol.items li small{display:block;color:var(--dim);font-size:13px}
+ol.items li .x{border:0;background:none;color:var(--faint);font-size:18px;width:40px;height:36px;border-radius:10px}
+.pzr{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pzr button{border:1px dashed var(--line2);background:#fff;border-radius:999px;padding:6px 12px;font-size:15px;font-weight:800}
+.pzr button.set{border-style:solid;background:var(--soft)}
+.addf{display:flex;gap:6px;margin-top:10px}
+.addf input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line2);padding:0 12px;background:#fff}
+.addf .btn{padding:0 16px;height:44px}
+.go{display:inline-block;margin-top:10px;font-size:14px;font-weight:800;color:var(--acc);text-decoration:none}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big b{font-size:54px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.big b.bad{color:var(--bad)}
+.big span{font-size:18px;font-weight:800}
+.big small{font-size:14px;color:var(--dim);font-weight:700}
+.alist{display:grid;gap:6px;margin:10px 0}
+.alist div{font-size:17px;font-weight:800;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.alist small{font-size:13px;color:var(--faint);font-weight:700}
+.word{font-weight:900}
+.word.good{color:var(--good)}.word.warn{color:var(--warn)}.word.bad{color:var(--bad)}
+.after label{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:start;margin-bottom:8px;font-weight:900;font-size:16px}
+.after label span{padding-top:10px}
+.after textarea{width:100%;min-height:44px;height:44px;border-radius:12px;border:1px solid var(--line2);padding:9px 12px;background:#fff;resize:vertical;line-height:1.45}
+.after textarea:focus{outline:none;border-color:var(--acc)}
+.after .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+ul.pts{margin:0 0 10px;padding:0;list-style:none}
+ul.pts li{padding:6px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.5}
 ul.pts li:first-child{border-top:0}
-ul.pts li.next{color:#5b3fc4;font-weight:700}
-ul.pts li.next::before{content:"➡ 次へ ";font-size:11.5px;background:rgba(139,92,246,.12);border-radius:6px;padding:1px 6px;margin-right:4px}
-.rh{font-size:12px;color:var(--faint);margin:10px 0 2px;font-weight:700}
-.rh:first-child{margin-top:0}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{border-radius:14px;background:rgba(255,255,255,.7);border:1px solid var(--line);padding:10px 8px;text-align:center}
-.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums;line-height:1.1}
-.stat span{font-size:11.5px;color:var(--dim);font-weight:700}
-.stat.bad b{color:var(--bad)}
-.subline{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.6}
-details.names{margin-top:10px;font-size:13px}
-details.names summary{cursor:pointer;color:var(--acc);font-weight:700;list-style:none}
-details.names summary::-webkit-details-marker{display:none}
-details.names .nl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-details.names .nl span{border-radius:8px;background:rgba(255,255,255,.8);border:1px solid var(--line);padding:3px 8px;font-size:12.5px}
-details.names .nl span.p{border-color:rgba(207,52,52,.4);color:var(--bad)}
-.flags{display:flex;flex-wrap:wrap;gap:6px}
-.err{color:var(--bad);font-size:13px}
+ul.pts li.next{color:#3a2a8c;font-weight:800}
+ul.pts li.next::before{content:"➡ 次へ ";font-size:12.5px;background:var(--lav);border-radius:6px;padding:1px 7px;margin-right:4px;color:var(--ink)}
+.carry{background:var(--soft);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:15px}
+.carry b{font-size:13px;color:var(--dim)}
 
-/* カレンダー */
-.calhead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
-.calhead h1{flex:1;margin:0;text-align:center;font-size:20px}
+/* 📝 練習を作る */
+.mgrid{display:grid;gap:12px}
+@media (min-width:900px){.mgrid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.mgrid .tray{position:sticky;top:12px}}
+.sets{display:flex;flex-wrap:wrap;gap:8px}
+.sets button{border:0;background:var(--soft);border-radius:14px;padding:10px 14px;text-align:left;font-weight:900;font-size:16px}
+.sets button small{display:block;font-weight:700;color:var(--dim);font-size:13px}
+.ptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.part{border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px 10px 8px;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0;position:relative}
+.part > b{font-size:17px;line-height:1.3;padding-right:26px;word-break:break-all}
+.part .pm{font-size:13px;color:var(--dim);line-height:1.45}
+.part .pm.amt{color:var(--acc);font-weight:800}
+.part.stale{border-color:rgba(176,101,0,.6);background:#fff6e8}
+.part .st{font-size:12.5px;font-weight:900;color:var(--warn)}
+.part .ed{position:absolute;right:4px;top:4px;border:0;background:none;font-size:15px;width:32px;height:32px;color:var(--faint)}
+.part.edit{gap:6px}
+.part.edit input{width:100%;height:40px;border-radius:10px;border:1px solid var(--line2);padding:0 8px;background:#fff}
+.part.edit .row{display:flex;gap:6px}
+.part.edit .row button{flex:1;border-radius:10px;border:1px solid var(--line2);background:#fff;padding:7px 0;font-weight:800;font-size:14px}
+.part.edit .row button.del{color:var(--bad)}
+.addp{display:flex;gap:6px;margin-top:12px}
+.addp input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line2);padding:0 10px;background:#fff}
+.addp input.m{flex:0 0 96px}
+.tray .tf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.tray .tf input{height:44px;border-radius:12px;border:1px solid var(--line2);padding:0 8px;background:#fff;min-width:0;width:100%}
+.tray .tf .full{grid-column:1/3}
+.tl{list-style:none;margin:0;padding:0;counter-reset:i}
+.tl li{counter-increment:i;display:grid;grid-template-columns:28px minmax(0,1fr) 36px 36px 36px;gap:4px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:16px}
+.tl li:first-child{border-top:0}
+.tl li::before{content:counter(i);width:24px;height:24px;border-radius:8px;background:var(--soft);color:var(--acc);font-size:13px;font-weight:900;display:grid;place-items:center}
+.tl li button{border:0;background:var(--soft);border-radius:9px;height:34px;font-size:14px}
+.tsum{font-size:14px;color:var(--dim);margin:8px 0;font-weight:800}
+.tbtns{display:grid;gap:8px}
+.tbtns .btn{width:100%}
+
+/* 🥋 選手 */
+.pgrid{display:grid;gap:12px}
+@media (min-width:900px){.pgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.pgrid .col{display:grid;gap:12px}}
+.lock{border:0;border-radius:999px;padding:8px 14px;font-weight:900;font-size:15px;background:#fff;color:var(--ink)}
+.lock[aria-pressed="true"]{background:var(--ink);color:#fff}
+.rq{border:1px solid var(--line);background:#fff;border-radius:16px;padding:12px 14px;margin-top:10px}
+.rq:first-of-type{margin-top:0}
+.rq .rh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.rq .rh b{font-size:17px}
+.rq .rh .k{font-size:13px;font-weight:900;border-radius:8px;padding:2px 8px;background:var(--soft)}
+.rq .rh .k.q{background:rgba(47,107,255,.12);color:var(--acc)}
+.rq .rh .d{font-size:14px;color:var(--dim);font-weight:700}
+.rq .rh .seen{margin-left:auto;border:1px solid var(--line2);background:#fff;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:800}
+.rq .tx{font-size:16px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.rq .msg{border-left:3px solid var(--line2);padding:2px 0 2px 10px;margin:6px 0}
+.rq .msg.coach{border-color:var(--acc)}
+.rq .msg small{display:block;font-size:12.5px;color:var(--faint);font-weight:800}
+.rq .prev{font-size:14px;color:var(--dim);background:var(--soft);border-radius:10px;padding:6px 10px;margin-top:6px;white-space:pre-wrap}
+.rq .rbtn{margin-top:10px}
+.rq textarea{width:100%;min-height:90px;border-radius:12px;border:1px solid var(--line2);padding:10px 12px;margin-top:10px;background:#fff;line-height:1.5}
+.rq .confirm{margin-top:10px;background:var(--soft);border-radius:12px;padding:10px 12px}
+.rq .confirm .pv{white-space:pre-wrap;font-size:16px;line-height:1.55;background:#fff;border-radius:10px;padding:8px 10px;margin:6px 0 12px}
+.rq .confirm .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rq .done{color:var(--good);font-weight:900;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{border-radius:14px;background:#fff;padding:10px 8px;text-align:center}
+.stat .w{display:block;font-size:20px;font-weight:900;line-height:1.2}
+.stat span{font-size:13px;color:var(--dim);font-weight:800}
+.stat small{display:block;font-size:12px;color:var(--faint);margin-top:2px;font-variant-numeric:tabular-nums}
+.stat.bad .w{color:var(--bad)}
+.chart svg{width:100%;height:auto;display:block}
+.chart .cap{font-size:13px;color:var(--dim);margin-top:6px;line-height:1.6}
+.ratio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;margin-top:10px}
+.ratio input{width:76px;height:38px;border-radius:10px;border:1px solid var(--line2);padding:0 8px;background:#fff}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) 110px 74px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:16px}
+.arow:first-child{border-top:0}
+.arow .nm{font-weight:800;min-width:0}
+.arow .nm small{display:block;font-weight:700;color:var(--dim);font-size:12.5px}
+.arow .rt{text-align:right;font-weight:900;font-size:14px}
+.arow.flag .rt{color:var(--bad)}
+.arow svg{width:110px;height:30px;display:block}
+.painrow{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.painrow:first-child{border-top:0}
+.painrow .d{color:var(--dim);font-variant-numeric:tabular-nums;font-weight:800}
+.att{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;align-items:end;height:90px;margin-top:6px}
+.att div{background:var(--acc);border-radius:5px 5px 2px 2px;min-height:2px;position:relative}
+.att div.z{background:var(--line)}
+.attl{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;font-size:10.5px;color:var(--faint);text-align:center;margin-top:3px;font-variant-numeric:tabular-nums}
+
+/* 🔍 ふりかえる */
+.lseg{display:flex;justify-content:center;margin:0 0 12px}
+.calhead,.yhead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.calhead h1,.yhead h1{flex:1;margin:0;text-align:center;font-size:22px}
+.calhead .nav,.yhead .nav{background:#fff;color:var(--ink)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.cal .wd{font-size:11.5px;color:var(--faint);text-align:center;font-weight:700;padding:2px 0}
-.cal button.d{border:1px solid var(--line);background:rgba(255,255,255,.62);border-radius:12px;min-height:74px;padding:5px 5px 4px;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cal .wd{font-size:13px;color:var(--dim);text-align:center;font-weight:800;padding:2px 0}
+.cal button.d{border:0;background:rgba(255,255,255,.7);border-radius:12px;min-height:76px;padding:5px 5px 4px;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
 .cal button.d.out{opacity:.38}
-.cal button.d.today{border-color:var(--acc);box-shadow:0 0 0 2px rgba(53,82,212,.18)}
-.cal button.d .dn{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
-.cal button.d .ln{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:5px;padding:1px 4px}
-.ln.ms{background:rgba(47,125,225,.12);color:#1d5fb3}
+.cal button.d.today{box-shadow:0 0 0 2px var(--ink)}
+.cal button.d .dn{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+.cal button.d .ln{font-size:11.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:5px;padding:1px 4px}
+.ln.ms{background:rgba(47,107,255,.12);color:#1d4fc4}
 .ln.mn{background:rgba(31,138,76,.12);color:#17693a}
 .dots{display:flex;gap:3px;margin-top:auto;align-items:center;flex-wrap:wrap}
-.dots i{width:7px;height:7px;border-radius:50%;display:inline-block}
-.dots em{font-style:normal;font-size:10px;color:var(--c-note);font-weight:800}
-.legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 2px 0;font-size:12px;color:var(--dim)}
-.legend i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:-1px}
-@media (min-width:900px){.cal button.d{min-height:96px}.cal button.d .ln{font-size:11.5px}}
-.seg{display:inline-grid;grid-auto-flow:column;gap:3px;background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:12px;padding:3px}
-.seg button{border:0;background:none;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--dim)}
-.seg button[aria-pressed="true"]{background:#fff;color:var(--acc);box-shadow:0 1px 4px rgba(0,0,0,.08)}
-
-/* さがす */
+.dots i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dots em{font-style:normal;font-size:11px;color:var(--dim);font-weight:900}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 2px 0;font-size:13.5px;color:var(--dim)}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:-1px}
+@media (min-width:900px){.cal button.d{min-height:96px}.cal button.d .ln{font-size:12.5px}}
 .sbox{display:flex;gap:8px}
-.sbox input{flex:1;height:46px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.88);padding:0 14px;font-size:16px;outline:none}
+.sbox input{flex:1;height:50px;border-radius:14px;border:1px solid var(--line2);background:#fff;padding:0 14px;font-size:17px;outline:none}
 .sbox input:focus{border-color:var(--acc)}
 .quick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
-.quick button{border:1px solid var(--line2);background:rgba(255,255,255,.7);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}
+.quick button{border:0;background:#fff;border-radius:999px;padding:7px 14px;font-size:15px;font-weight:800}
 .sres{margin-top:12px;display:grid;gap:10px}
-.sday{padding:12px 14px;text-align:left;border:1px solid var(--glass-bd);width:100%}
+.sday{padding:12px 14px;text-align:left;border:0;width:100%}
 .sday .sd{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
-.sday .sd b{font-size:15px}
-.sday .sd span{font-size:12px;color:var(--faint)}
-.sday .sd .go{margin-left:auto;color:var(--acc);font-size:12.5px;font-weight:700}
-.hit{display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:13.5px;padding:4px 0;line-height:1.5}
-.hit .k{font-size:11px;font-weight:800;border-radius:6px;padding:2px 6px;height:fit-content;white-space:nowrap}
-.k.menu{background:rgba(31,138,76,.12);color:#17693a}.k.refl{background:rgba(139,92,246,.12);color:#5b3fc4}
-.k.page,.k.archive{background:rgba(120,120,140,.14);color:#444}.k.review{background:rgba(224,122,31,.14);color:#a8530c}.k.lesson{background:rgba(47,125,225,.12);color:#1d5fb3}
+.sday .sd b{font-size:17px}
+.sday .sd span{font-size:13px;color:var(--faint)}
+.sday .sd .gd{margin-left:auto;color:var(--acc);font-size:14px;font-weight:800}
+.hit{display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:15px;padding:4px 0;line-height:1.5}
+.hit .k{font-size:12px;font-weight:900;border-radius:6px;padding:2px 6px;height:fit-content;white-space:nowrap}
+.k.menu{background:rgba(31,138,76,.12);color:#17693a}.k.refl{background:var(--lav);color:#2d2160}
+.k.page,.k.archive{background:rgba(120,120,140,.14);color:#444}.k.review{background:rgba(224,122,31,.14);color:#a8530c}.k.lesson{background:rgba(47,107,255,.12);color:#1d4fc4}
 .hit mark{background:rgba(255,214,0,.55);border-radius:3px;padding:0 1px}
-.count{font-size:13px;color:var(--dim);margin-top:4px}
-.soon{padding:22px 18px;text-align:center;line-height:1.8}
-.soon b{font-size:17px}
+.count{font-size:15px;color:var(--dim);margin-top:4px}
 
 /* 🗺 年間の地図（時期の色：鍛える＝青・仕上げ＝橙・休む＝緑・大会＝赤＋🏆。色だけにせず字も出す） */
 :root{--ph-build:#3b6fd8;--ph-peak:#d9771a;--ph-rest:#14a37f;--ph-match:#c22f5a}
-.season{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:10px 14px;text-align:left;border:1px solid var(--glass-bd);font-size:14px;line-height:1.5}
-.season .big{font-size:15px;font-weight:800}
-.season .go{margin-left:auto;color:var(--acc);font-size:12.5px;font-weight:700;white-space:nowrap}
-.phc{display:inline-block;border-radius:7px;padding:1px 8px;color:#fff;font-weight:800;font-size:12.5px}
-.phc.build{background:var(--ph-build)}.phc.peak{background:var(--ph-peak)}.phc.rest{background:var(--ph-rest)}.phc.match{background:var(--ph-match)}
-.calseg{display:flex;justify-content:center;margin:0 0 12px}
-.yhead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
-.yhead h1{flex:1;margin:0;text-align:center;font-size:20px}
 .brush{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
-.brush > span{font-size:12.5px;color:var(--dim);font-weight:700}
-.brush button{border:1px solid var(--line2);background:rgba(255,255,255,.75);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.brush > span{font-size:14px;color:var(--dim);font-weight:800}
+.brush button{border:0;background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:800}
 .brush button i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.brush button[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 2px rgba(53,82,212,.25);background:#fff}
-.yhelp{font-size:12.5px;color:var(--dim);margin:0 2px 10px}
+.brush button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.yhelp{font-size:14px;color:var(--dim);margin:0 2px 10px}
 .ymap{display:grid;gap:6px}
 .ymap.painting{touch-action:none;-webkit-user-select:none;user-select:none}
-.mrow{display:grid;grid-template-columns:38px 1fr;gap:6px;align-items:stretch}
-.mrow .ml{font-size:13px;font-weight:800;color:var(--dim);display:grid;place-items:center}
+.mrow{display:grid;grid-template-columns:40px 1fr;gap:6px;align-items:stretch}
+.mrow .ml{font-size:14px;font-weight:900;color:var(--dim);display:grid;place-items:center}
 .wks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-.wk{border:0;border-radius:10px;min-height:46px;padding:4px 6px;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;position:relative}
+.wk{border:0;border-radius:10px;min-height:48px;padding:4px 6px;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;position:relative}
 .wk.build{background:var(--ph-build)}.wk.peak{background:var(--ph-peak)}.wk.rest{background:var(--ph-rest)}.wk.match{background:var(--ph-match)}
-.wk .wd{font-size:11px;opacity:.9;font-variant-numeric:tabular-nums}
-.wk .wl{font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk .wd{font-size:11.5px;opacity:.9;font-variant-numeric:tabular-nums}
+.wk .wl{font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wk.ov::after{content:"✎";position:absolute;right:5px;top:3px;font-size:11px;opacity:.9}
-.wk.now{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--text)}
+.wk.now{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
 .wk.past{opacity:.55}
-.ycount{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px 0;font-size:12.5px;color:var(--dim)}
-.savenote{font-size:12px;color:var(--warn);margin:8px 2px 0}
+.ycount{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px 0;font-size:13px;color:var(--dim)}
+.savenote{font-size:13px;color:var(--warn);margin:8px 2px 0}
 @media (min-width:900px){.wk{min-height:52px}.mrow{grid-template-columns:48px 1fr}}
-
-/* 📈 きつさ */
-.lstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
-@media (max-width:899px){.lstats{grid-template-columns:repeat(2,1fr)}}
-.lstats .stat small{display:block;font-size:11px;color:var(--faint);margin-top:2px}
-.stat.flag b{color:var(--bad)}
-.chart svg{width:100%;height:auto;display:block}
-.chart .cap{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.6}
-.ratio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:10px}
-.ratio input{width:72px;height:36px;border-radius:10px;border:1px solid var(--line2);padding:0 8px;background:#fff}
-.arow{display:grid;grid-template-columns:minmax(0,1fr) 120px 74px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
-.arow:first-child{border-top:0}
-.arow .nm{font-weight:700;min-width:0}
-.arow .nm small{display:block;font-weight:600;color:var(--dim);font-size:12px}
-.arow .rt{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
-.arow.flag .rt{color:var(--bad)}
-.arow svg{width:120px;height:30px;display:block}
-.painrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
-.painrow:first-child{border-top:0}
-.painrow .d{color:var(--dim);font-variant-numeric:tabular-nums;font-weight:700}
-.chip.w{background:rgba(184,110,0,.12);color:var(--warn)}
-.flagtxt{color:var(--bad);font-weight:800}
-
-/* 🧩 部品箱 */
-.pgrid{display:grid;gap:12px}
-@media (min-width:900px){.pgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.pgrid .tray{position:sticky;top:12px}}
-.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.part{border:1px solid var(--line);background:rgba(255,255,255,.78);border-radius:14px;padding:10px 10px 8px;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0;position:relative}
-.part b{font-size:14.5px;line-height:1.3;padding-right:24px;word-break:break-all}
-.part .pm{font-size:12px;color:var(--dim);line-height:1.45}
-.part.stale{border-color:rgba(184,110,0,.55);background:rgba(255,246,230,.9)}
-.part .st{font-size:11px;font-weight:800;color:var(--warn)}
-.part .ed{position:absolute;right:4px;top:4px;border:0;background:none;font-size:14px;width:30px;height:30px;color:var(--faint)}
-.part.edit{gap:6px}
-.part.edit input{width:100%;height:36px;border-radius:9px;border:1px solid var(--line2);padding:0 8px;background:#fff}
-.part.edit .row{display:flex;gap:6px}
-.part.edit .row button{flex:1;border-radius:9px;border:1px solid var(--line2);background:#fff;padding:6px 0;font-weight:700;font-size:13px}
-.part.edit .row button.del{color:var(--bad)}
-.ptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
-.addp{display:flex;gap:6px;margin-top:12px}
-.addp input{flex:1;min-width:0;height:40px;border-radius:12px;border:1px solid var(--line2);padding:0 10px;background:rgba(255,255,255,.9)}
-.addp input.m{flex:0 0 64px}
-.cands{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.cands button{border:1px dashed var(--line2);background:rgba(255,255,255,.7);border-radius:999px;padding:5px 10px;font-size:12.5px;font-weight:700}
-.cands button em{font-style:normal;color:var(--faint);font-weight:600;margin-left:3px}
-.tray .tf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
-.tray .tf input{height:40px;border-radius:10px;border:1px solid var(--line2);padding:0 8px;background:#fff;min-width:0;width:100%}
-.tray .tf .full{grid-column:1/3}
-.tl{list-style:none;margin:0;padding:0;counter-reset:i}
-.tl li{counter-increment:i;display:grid;grid-template-columns:24px minmax(0,1fr) 56px 30px 30px 30px;gap:4px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
-.tl li:first-child{border-top:0}
-.tl li::before{content:counter(i);width:22px;height:22px;border-radius:7px;background:rgba(31,138,76,.12);color:var(--good);font-size:12px;font-weight:800;display:grid;place-items:center}
-.tl li input{width:100%;height:32px;border-radius:8px;border:1px solid var(--line2);padding:0 4px;text-align:right;background:#fff}
-.tl li button{border:0;background:rgba(30,40,80,.06);border-radius:8px;height:30px;font-size:13px}
-.tsum{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin:8px 0;font-weight:700}
-.tbtns{display:grid;gap:6px}
-.tbtns .btn{width:100%}
-.tbtns .sub{border:1px solid var(--line2);background:#fff;border-radius:12px;padding:9px 12px;font-weight:700;color:var(--acc)}
-.toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:60;background:rgba(21,24,39,.92);color:#fff;border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:700;pointer-events:none;max-width:90vw}
-@media (min-width:900px){.toast{bottom:24px;left:calc(50% + 46px)}}
-.ok{color:var(--good);font-size:13px;font-weight:700;margin-top:8px}
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <div class="top"><div class="brand"><i></i>柔道の入口</div><div class="sp"></div><span class="who">🔒 コーチだけ <span id="jrWho"></span></span></div>
-
-  <!-- きょう（1日のページ） -->
+  <!-- ☀️ きょう：今日の流れ・メニュー・選手・練習のあと -->
   <section class="pane" id="p-today"></section>
-  <!-- カレンダー（月のまとめ） -->
-  <section class="pane" id="p-cal" hidden></section>
-  <!-- 🧩 メニューの部品箱 -->
-  <section class="pane" id="p-parts" hidden></section>
-  <!-- 📈 練習のきつさ（柔道ノートの記録から。読むだけ）。選手ごとの柔道ノートの画面は2回目にここへ足す -->
-  <section class="pane" id="p-players" hidden></section>
-  <!-- さがす -->
-  <section class="pane" id="p-search" hidden></section>
+  <!-- 📝 練習を作る：セット・ピースを並べる -->
+  <section class="pane" id="p-make" hidden></section>
+  <!-- 🥋 選手：返事・きつさ・痛み・出席 -->
+  <section class="pane" id="p-ath" hidden></section>
+  <!-- 🔍 ふりかえる：カレンダー・技でさがす・年間の地図 -->
+  <section class="pane" id="p-look" hidden>
+    <div class="lseg" id="lseg"></div>
+    <div id="p-cal"></div>
+    <div id="p-search" hidden></div>
+  </section>
 </div>
-<!-- 日誌・My schedule は、今のアプリの画面をそのまま中に開く（書きかえない） -->
-<div class="frame" id="f-journal" hidden></div>
-<div class="frame" id="f-ms" hidden></div>
 
 <nav class="tabbar" id="tabs">
+  <div class="tb-brand"><i></i>柔道</div>
   <button data-tab="today" aria-current="true"><b>☀️</b>きょう</button>
-  <button data-tab="cal"><b>🗓</b>カレンダー</button>
-  <button data-tab="journal"><b>📓</b>日誌</button>
-  <button data-tab="parts"><b>🧩</b>部品箱</button>
-  <button data-tab="players"><b>📈</b>きつさ</button>
-  <button data-tab="search"><b>🔍</b>さがす</button>
+  <button data-tab="make"><b>📝</b>練習を作る</button>
+  <button data-tab="ath"><b>🥋</b>選手</button>
+  <button data-tab="look"><b>🔍</b>ふりかえる</button>
+  <div class="tb-who">🔒 コーチだけ<br><span id="jrWho"></span></div>
 </nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
@@ -317,11 +344,31 @@ const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const dowOf = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).getDay(); };
 const jpDate = (d) => { const [, m, dd] = d.split('-').map(Number); return `${m}月${dd}日（${WD[dowOf(d)]}）`; };
 const JRget = async (path) => { const r = await JR.fetch(path); if (!r.ok) throw new Error('journal ' + r.status); return r.json(); };
+const JRput = async (path, body) => { const r = await JR.fetch(path, { method: 'PUT', body: JSON.stringify(body) }); if (!r.ok) throw new Error('put ' + r.status); return r.json(); };
 const sb = () => JR._sb;
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const rid = (d) => d + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+const nkey = (s) => String(s || '').normalize('NFKC').replace(/[\s・、，,。．.（）()「」\-ー～〜:：]/g, '').toLowerCase();
+const normName = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s　・（）()「」]/g, '');   // 柔道日誌の practice.js と同じ
+const joinAmt = (name, amt) => [String(name || '').trim(), String(amt || '').trim()].filter(Boolean).join(' ');
+const daysBetween = (a, b) => { const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number); return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 864e5); };
+const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+const itemName = (it) => joinAmt(it.name, it.minutes ? it.minutes + '分' : '');
 
-const UI = { tab: 'today', day: today(), month: today().slice(0, 7), q: '', calMode: 'month', year: +today().slice(0, 4), brush: '', psort: 'use' };
+const UI = { tab: 'today', day: today(), month: today().slice(0, 7), q: '', look: 'cal', year: +today().slice(0, 4), brush: '', psort: 'use', names: false };
 
-/* ---------- My schedule（ms_items：コーチ本人の行だけ・読むだけ） ----------
+let toastT = null;
+function toast(msg) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.append(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 1800); }
+// 「戻す」つきの知らせ（6秒）
+let undoT = null, undoFn = null;
+function undoBar(msg, fn) {
+  let u = $('#undo'); if (!u) { u = document.createElement('div'); u.id = 'undo'; u.className = 'undo'; u.innerHTML = '<span></span><button type="button">戻す</button>'; document.body.append(u);
+    u.querySelector('button').addEventListener('click', () => { const f = undoFn; undoFn = null; u.hidden = true; if (f) f(); }); }
+  u.querySelector('span').textContent = msg; undoFn = fn; u.hidden = false; clearTimeout(undoT); undoT = setTimeout(() => { u.hidden = true; undoFn = null; }, 6000);
+}
+
+/* ---------- 予定（My schedule の ms_items：コーチ本人の行だけ・読むだけ） ----------
    時刻は My schedule と同じ考え方：入れたときの時間帯（tz）で保存 → いま居る場所の時刻で出す */
 const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles'; } catch { return 'America/Los_Angeles'; } };
 function tzOff(tz, ms) { try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
@@ -333,7 +380,7 @@ function convTz(o, from, to) {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: to, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
     return { ...o, date: `${p.year}-${p.month}-${p.day}`, time: `${pad(+p.hour % 24)}:${p.minute}` }; } catch { return o; }
 }
-const EVT = { practice: ['練習', '#1f8a4c'], match: ['試合・大会', '#cf3434'], referee: ['審判', '#7a5af8'], seminar: ['講習会', '#0e9384'], exam: ['昇段審査', '#b86e00'], travel: ['遠征', '#2f7de1'], other: ['その他', '#8a8fa0'] };
+const EVT = { practice: ['練習', '#1f8a4c'], match: ['試合・大会', '#c4152a'], referee: ['審判', '#7a5af8'], seminar: ['講習会', '#0e9384'], exam: ['昇段審査', '#b06500'], travel: ['遠征', '#2f6bff'], other: ['その他', '#7a7290'] };
 const MS = { loaded: false, students: new Map(), raw: [], lessons: [], events: [], at: 0 };
 async function loadMS(force) {
   if (MS.loaded && !force && Date.now() - MS.at < 60000) return;
@@ -342,27 +389,25 @@ async function loadMS(force) {
   const set = (data.find((r) => r.kind === 'settings') || {}).data || {}, home = set.homeTz || set.tz || deviceTz(), view = deviceTz();
   const fix = (o) => (o.time && !o.allDay ? convTz({ ...o, tz: o.tz || home }, o.tz || home, view) : o);
   MS.students = new Map(data.filter((r) => r.kind === 'student').map((r) => [r.data.id, r.data]));
-  // 2人のレッスン（gid）は1行にまとめる（My schedule の一覧と同じ）
-  const seen = new Set();
+  const seen = new Set();   // 2人のレッスン（gid）は1行にまとめる（My schedule の一覧と同じ）
   MS.raw = data.filter((r) => r.kind === 'lesson').map((r) => fix(r.data));
   MS.lessons = MS.raw.filter((l) => { if (!l.gid) return true; const k = l.gid + '|' + l.date + '|' + l.time; if (seen.has(k)) return false; seen.add(k); return true; });
   MS.events = data.filter((r) => r.kind === 'event').map((r) => fix(r.data));
   MS.loaded = true; MS.at = Date.now();
 }
-// レッスンの生徒の名前（2人のレッスンは2人とも）
 const lessonNames = (l) => (l.gid ? [...new Set(MS.raw.filter((x) => x.gid === l.gid && x.date === l.date && x.time === l.time).map((x) => x.sid))] : [l.sid])
   .map((id) => (MS.students.get(id) || {}).name || '生徒').join('・');
 function msOfDay(d) {
   const ev = MS.events.filter((e) => e.date === d || (e.allDay && e.edate && e.date <= d && d <= e.edate));
   const ls = MS.lessons.filter((l) => l.date === d);
-  const rows = [
+  return [
     ...ev.map((e) => ({ t: e.allDay ? '終日' : (e.time || ''), sort: e.allDay ? '00:00' : (e.time || '99'), kind: 'event', e })),
     ...ls.map((l) => ({ t: l.time || '', sort: l.time || '99', kind: 'lesson', l })),
-  ];
-  return rows.sort((a, b) => a.sort.localeCompare(b.sort));
+  ].sort((a, b) => a.sort.localeCompare(b.sort));
 }
 
-/* ---------- 柔道ノート（🔒 読むだけ。この関数のほかで柔道ノートの表にはさわらない） ---------- */
+/* ---------- 柔道ノート ----------
+   読む：kn() だけ（select だけ）。書く：sendComment / sendSeen / sendMessage の3つだけ（柔道ノートのコーチ画面と同じ表・同じ形） */
 const KN = { names: null };
 async function kn(table, cols, filt) {
   let b = sb().from(table).select(cols);
@@ -373,137 +418,548 @@ async function kn(table, cols, filt) {
 }
 async function athleteNames() {
   if (KN.names) return KN.names;
-  const rows = await kn('profiles', 'id,display_name,role', (b) => b.eq('role', 'athlete'));
-  KN.names = new Map(rows.map((r) => [r.id, r.display_name || '選手']));
+  const rows = await kn('profiles', 'id,display_name,role,is_demo', (b) => b.eq('role', 'athlete'));
+  KN.names = new Map(rows.filter((r) => !r.is_demo).map((r) => [r.id, r.display_name || '選手']));
   return KN.names;
 }
 const hasBody = (e) => String(e.note || '').trim() || (e.pain || []).length || (e.head || []).length;
-// その日の様子：記録した人・出席・きつさ（RPE）の平均・調子・要返信（柔道ノートのコーチ画面と同じ見方）
+const tms = (t) => (t ? Date.parse(String(t).replace(' ', 'T')) || 0 : 0);
+// 数字に意味をつける（数字は小さく添える）
+const rpeWord = (v) => (v == null ? ['—', ''] : v <= 3 ? ['軽め', 'good'] : v <= 6 ? ['ふつう', ''] : v <= 8 ? ['きつめ', 'warn'] : ['とてもきつい', 'bad']);
+const moodWord = (v) => (v == null ? ['—', ''] : v >= 20 ? ['よい', 'good'] : v >= 15 ? ['ふつう', ''] : v >= 11 ? ['少し低め', 'warn'] : ['低い', 'bad']);
+const ATT = { present: '出席', watch: '見学', absent: '休み', off: '練習なし' };
+const PAINP = { head: '頭', neck: '首', shoulder: '肩', elbow: '肘', hand: '手首・指', back: '腰', knee: '膝', ankle: '足首', other: 'その他・体調' };
+const HEADS = { hit: '頭を打った', headache: '頭痛', nausea: '吐き気', dizzy: 'めまい', foggy: 'ぼんやり' };
+const LV = ['', '軽い', '中くらい', '強い'];
+const painChips = (e) => [...(e.pain || []).map((q) => `<span class="chip ${q.level >= 2 ? 'x' : 'w'}">${esc(q.part === 'other' && q.detail ? q.detail : PAINP[q.part] || q.part)}・${LV[q.level] || ''}</span>`), ...(e.head || []).map((k) => `<span class="chip x">⚠ ${HEADS[k] || k}</span>`)].join('');
+// その日の様子
 async function noteOfDay(d) {
-  const [names, ents] = await Promise.all([athleteNames(), kn('entries', 'id,athlete_id,day,att,rpe,minutes,sleep,energy,soreness,stress,mood,note,pain,head', (b) => b.eq('day', d))]);
+  const [names, ents] = await Promise.all([athleteNames(), kn('entries', 'id,athlete_id,day,att,rpe,minutes,sleep,energy,soreness,stress,mood', (b) => b.eq('day', d))]);
   const mine = ents.filter((e) => names.has(e.athlete_id));
-  const fb = mine.length ? await kn('feedback', 'entry_id,comment,seen_at', (b) => b.in('entry_id', mine.map((e) => e.id))) : [];
-  const fbSet = new Set(fb.map((f) => f.entry_id));
-  const train = mine.filter((e) => e.att === 'present' || e.att === 'watch');
   const rpes = mine.filter((e) => e.att === 'present' && +e.rpe > 0).map((e) => +e.rpe);
   const sc = mine.filter((e) => e.att === 'present').map((e) => (+e.sleep || 0) + (+e.energy || 0) + (+e.soreness || 0) + (+e.stress || 0) + (+e.mood || 0)).filter((x) => x > 0);
-  const pend = mine.filter((e) => !fbSet.has(e.id) && hasBody(e));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-  return {
-    total: mine.length, present: mine.filter((e) => e.att === 'present').length, watch: mine.filter((e) => e.att === 'watch').length,
-    absent: mine.filter((e) => e.att === 'absent').length, off: mine.filter((e) => e.att === 'off').length,
-    rpe: avg(rpes), score: avg(sc), pend: pend.length,
-    who: mine.map((e) => ({ name: names.get(e.athlete_id), att: e.att, pend: pend.includes(e) })).sort((a, b) => a.name.localeCompare(b.name, 'ja')),
-    train: train.length,
-  };
+  return { total: mine.length, present: mine.filter((e) => e.att === 'present').length, watch: mine.filter((e) => e.att === 'watch').length, rpe: avg(rpes), score: avg(sc) };
 }
-// 全体の要返信（この7日の記録＋返していない質問）。柔道ノートのコーチ画面の「返信待ち」と同じ数え方
+// 返事まち：柔道ノートのコーチ画面と同じ数え方（REPLY_DAYS=7）
+//  記録：7日以内・メモ／痛み／頭のどれかがある・（見たよもコメントもない または 見たあとに選手が直した）。古い日でも7日以内に直された記録は入れる
+//  質問：返事がまだない、または最後の返事がコーチでない
 let PEND = null;
-async function pendingAll() {
-  if (PEND && Date.now() - PEND.at < 60000) return PEND;
-  const since = addDays(today(), -6);
-  const [names, ents, ths] = await Promise.all([athleteNames(), kn('entries', 'id,athlete_id,note,pain,head', (b) => b.gte('day', since)), kn('threads', 'id,athlete_id')]);
-  const mine = ents.filter((e) => names.has(e.athlete_id) && hasBody(e));
-  const fb = mine.length ? await kn('feedback', 'entry_id', (b) => b.in('entry_id', mine.map((e) => e.id))) : [];
-  const fbSet = new Set(fb.map((f) => f.entry_id));
-  const myTh = ths.filter((t) => names.has(t.athlete_id));
-  let q = 0;
-  if (myTh.length) {
-    const msgs = await kn('messages', 'thread_id,author_id,created_at', (b) => b.in('thread_id', myTh.map((t) => t.id)));
-    const last = new Map(); for (const m of msgs) { const p = last.get(m.thread_id); if (!p || m.created_at > p.created_at) last.set(m.thread_id, m); }
-    const coachIds = new Set([JR.me()?.uid].filter(Boolean));
-    q = myTh.filter((t) => { const m = last.get(t.id); return !m || !coachIds.has(m.author_id); }).length;
+async function pendingList(force) {
+  if (PEND && !force && Date.now() - PEND.at < 60000) return PEND;
+  const since = addDays(today(), -6), sinceIso = new Date(Date.now() - 7 * 864e5).toISOString();
+  const cols = 'id,athlete_id,day,att,rpe,minutes,note,pain,head,updated_at';
+  const [names, e1, e2, ths] = await Promise.all([athleteNames(), kn('entries', cols, (b) => b.gte('day', since)), kn('entries', cols, (b) => b.gte('updated_at', sinceIso)), kn('threads', 'id,athlete_id,created_at')]);
+  const byId = new Map(); for (const e of [...e1, ...e2]) if (names.has(e.athlete_id) && hasBody(e)) byId.set(e.id, e);
+  const ents = [...byId.values()];
+  const fb = ents.length ? await kn('feedback', 'entry_id,comment,seen_at,commented_at,edited_at', (b) => b.in('entry_id', ents.map((e) => e.id))) : [];
+  const fbBy = new Map(fb.map((f) => [f.entry_id, f]));
+  const items = [];
+  for (const e of ents) {
+    const f = fbBy.get(e.id), fbAt = f ? Math.max(tms(f.seen_at), tms(f.commented_at), tms(f.edited_at)) : 0;
+    const edited = !!(fbAt && tms(e.updated_at) > fbAt + 2000);
+    if (e.day < since && !edited) continue;
+    if ((!f || (!f.seen_at && !f.comment)) || edited) items.push({ k: 'e', id: 'e' + e.id, e, f: f || null, edited, aid: e.athlete_id, date: e.day });
   }
-  PEND = { at: Date.now(), entries: mine.filter((e) => !fbSet.has(e.id)).length, questions: q };
+  const myTh = ths.filter((t) => names.has(t.athlete_id));
+  if (myTh.length) {
+    const msgs = await kn('messages', 'id,thread_id,author_id,body,created_at', (b) => b.in('thread_id', myTh.map((t) => t.id)));
+    const by = new Map(); for (const m of msgs) (by.get(m.thread_id) || by.set(m.thread_id, []).get(m.thread_id)).push(m);
+    for (const t of myTh) {
+      const list = (by.get(t.id) || []).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))); if (!list.length) continue;
+      const replies = list.slice(1), last = replies[replies.length - 1];
+      if (!replies.length || last.author_id === t.athlete_id) items.push({ k: 'q', id: 'q' + t.id, th: t, msgs: list, aid: t.athlete_id, date: String((last || list[0]).created_at).slice(0, 10) });
+    }
+  }
+  items.sort((a, b) => b.date.localeCompare(a.date));
+  PEND = { at: Date.now(), items, entries: items.filter((x) => x.k === 'e').length, questions: items.filter((x) => x.k === 'q').length };
   return PEND;
 }
-
-/* ---------- ☀️ 1日のページ ---------- */
-let dayReq = 0;
-async function renderDay() {
-  const d = UI.day, my = ++dayReq, el = $('#p-today');
-  const isToday = d === today();
-  el.innerHTML = `<div class="dayhead">
-      <button class="nav" data-act="prev" aria-label="前の日">◀</button>
-      <h1>${jpDate(d)}<small>${isToday ? 'きょう' : `<button class="pill" data-act="goToday">きょうにもどる</button>`}</small></h1>
-      <button class="nav" data-act="next" aria-label="次の日">▶</button></div>
-    <button class="card season" id="season" data-act="openYear" hidden></button>
-    <div class="grid day"><div class="col">
-      <section class="card sec" id="s-ms"><h2><i class="tag" style="background:var(--c-ms)"></i>予定（My schedule）<button class="lnk act" data-act="openMs">My schedule で開く ›</button></h2><div class="empty">読みこみ中…</div></section>
-      <section class="card sec" id="s-note"><h2><i class="tag" style="background:var(--c-note)"></i>柔道ノートの様子</h2><div class="empty">読みこみ中…</div></section>
-    </div><div class="col">
-      <section class="card sec" id="s-menu"><h2><i class="tag" style="background:var(--c-menu)"></i>練習メニュー（日誌）<button class="lnk act" data-act="openJournal">日誌で開く ›</button></h2><div class="empty">読みこみ中…</div></section>
-      <section class="card sec" id="s-refl"><h2><i class="tag" style="background:var(--c-refl)"></i>振り返り</h2><div class="empty">読みこみ中…</div></section>
-    </div></div>`;
-  const put = (id, html) => { const s = my === dayReq && $(id); if (s) s.innerHTML = s.querySelector('h2').outerHTML + html; };
-  const fail = (id) => put(id, '<div class="err">読みこめませんでした（電波を確認してください）</div>');
-
-  // 「次の大会まで ◯週・今は ◯◯ の時期」（年間の地図と同じ決まり）
-  Promise.all([loadMS(), loadSet()]).then(() => {
-    const s = my === dayReq && $('#season'); if (!s) return;
-    s.innerHTML = seasonHtml(d); s.hidden = false;
-  }).catch(() => {});
-
-  loadMS().then(() => {
-    const rows = msOfDay(d);
-    put('#s-ms', rows.length ? rows.map((r) => {
-      if (r.kind === 'event') { const e = r.e, [nm, c] = EVT[e.type] || EVT.other;
-        return `<div class="ev"><div class="t">${esc(r.t)}</div><div><div class="n"><span style="color:${c}">●</span> ${esc(e.title || nm)}</div><div class="m">${esc(nm)}${e.place ? '・' + esc(e.place) : ''}${e.dur && !e.allDay ? `・${e.dur}分` : ''}</div></div></div>`; }
-      const l = r.l, st = l.status === 'done' ? 'やった' : l.status === 'cancelled' ? 'キャンセル' : '予定';
-      return `<div class="ev"><div class="t">${esc(r.t)}</div><div><div class="n">🥋 レッスン：${esc(lessonNames(l))}</div>
-        <div class="m">${st}${l.dur ? `・${l.dur}分` : ''}${l.place ? '・' + esc(l.place) : ''}</div>
-        ${(l.waza || []).length ? `<div class="chips">${l.waza.map((w) => `<span class="chip">${esc(w)}</span>`).join('')}</div>` : ''}
-        ${l.content ? `<div class="m">${esc(l.content)}</div>` : ''}</div></div>`;
-    }).join('') : '<div class="empty">この日の予定はありません</div>');
-  }).catch(() => fail('#s-ms'));
-
-  Promise.all([JRget('api/menus?date=' + d), JRget(`api/days?from=${d}&to=${d}`)]).then(([menus, days]) => {
-    const x = days[0] || {};
-    const flags = [x.ink ? '<span class="pill">✍️ 手書きあり</span>' : '', x.text ? '<span class="pill">📝 文あり</span>' : '', ...(x.reviews || []).map((r) => `<span class="pill" style="background:rgba(224,122,31,.12);color:#a8530c">🏆 試合の反省：${esc(r.event || '')}</span>`)].filter(Boolean).join('');
-    put('#s-menu', (menus.length ? menus.map((m) => `<div class="menu"><div class="mh"><b>${esc(m.title || '練習')}</b><span>${m.start_time ? esc(m.start_time) + (m.end_time ? '–' + esc(m.end_time) : '') : ''}</span></div>
-      ${(m.items || []).filter((i) => String(i.name || '').trim()).length ? `<ol class="items">${m.items.filter((i) => String(i.name || '').trim()).map((i) => `<li><span>${esc(i.name)}</span><em>${i.minutes ? i.minutes + '分' : ''}</em>${i.note ? `<small>${esc(i.note)}</small>` : ''}</li>`).join('')}</ol>` : '<div class="empty" style="margin-top:6px">メニューはまだ書いていません</div>'}</div>`).join('')
-      : '<div class="empty">この日のメニューはありません</div>') + (flags ? `<div class="flags" style="margin-top:12px">${flags}</div>` : ''));
-  }).catch(() => fail('#s-menu'));
-
-  JRget('api/reflections?date=' + d).then((rs) => {
-    const has = rs.filter((r) => (r.points || []).some((p) => String(p.text || '').trim()) || String(r.said || '').trim());
-    put('#s-refl', has.length ? has.map((r) => {
-      const pts = (r.points || []).filter((p) => String(p.text || '').trim());
-      return `<div class="rh">${r.about === 'self' ? '自分の稽古' : '練習・生徒'}${r.status === 'ok' ? '' : r.status === 'summarized' ? '（まとめ済み）' : '（まだ整えていない）'}</div>
-        <ul class="pts">${pts.length ? pts.map((p) => `<li class="${p.next ? 'next' : ''}">${esc(p.text)}</li>`).join('') : `<li>${esc(r.said)}</li>`}</ul>`;
-    }).join('') : '<div class="empty">この日の振り返りはありません</div>');
-  }).catch(() => fail('#s-refl'));
-
-  Promise.all([noteOfDay(d), pendingAll()]).then(([n, p]) => {
-    put('#s-note', `<div class="stats">
-        <div class="stat"><b>${n.present}</b><span>出席${n.watch ? `（見学 ${n.watch}）` : ''}</span></div>
-        <div class="stat"><b>${n.rpe == null ? '—' : n.rpe.toFixed(1)}</b><span>きつさ平均 /10</span></div>
-        <div class="stat ${n.pend ? 'bad' : ''}"><b>${n.pend}</b><span>この日の要返信</span></div></div>
-      <div class="subline">記録した人 ${n.total}人${n.absent ? `・休み ${n.absent}` : ''}${n.off ? `・練習なし ${n.off}` : ''}${n.score != null ? `・調子の平均 ${n.score.toFixed(1)}/25` : ''}<br>
-        全体の要返信：記録 <b>${p.entries}</b>件（この7日）・質問 <b>${p.questions}</b>件</div>
-      ${n.who.length ? `<details class="names"><summary>🔒 名前を見る（コーチだけ）</summary><div class="nl">${n.who.map((w) => `<span class="${w.pend ? 'p' : ''}">${esc(w.name)}${w.att === 'present' ? '' : w.att === 'watch' ? '（見学）' : w.att === 'absent' ? '（休み）' : '（なし）'}${w.pend ? ' ⏳' : ''}</span>`).join('')}</div></details>` : ''}`);
-  }).catch(() => fail('#s-note'));
+// 柔道ノートへ書く（コーチの返事だけ）。keiko-note/app/index.html の sendFeedback・sendReply と同じ形
+async function fbWrite(mk, row) { let r = await mk(row); if (r.error && /seen_note/.test(String(r.error.message || ''))) { const { seen_note, ...rest } = row; r = await mk(rest); } if (r.error) throw r.error; return r; }
+const notify = (type, extra) => { try { sb().functions.invoke('push', { body: { type, ...extra } }).catch(() => {}); } catch {} };
+async function sendComment(it, comment) {
+  const e = it.e, now = new Date().toISOString();
+  const cur = (await kn('feedback', 'entry_id,comment', (b) => b.eq('entry_id', e.id)))[0];
+  if (comment && cur && cur.comment) {   // もうコメントがある：前のコメントは消さず、下に足す（柔道ノートと同じ）
+    const all = cur.comment + '\n\n' + comment; if ([...all].length > 20000) throw new Error('long');
+    await fbWrite((r) => sb().from('feedback').update(r).eq('entry_id', e.id), { comment: all, edited_at: now, seen_at: now, seen_note: e.note || '' });
+    notify('feedback', { id: e.id, add: comment }); return;
+  }
+  const row = { entry_id: e.id, athlete_id: e.athlete_id, coach_id: JR.me()?.uid, seen_at: now, seen_note: e.note || '' };
+  if (comment) { row.comment = comment; row.commented_at = now; }
+  await fbWrite((r) => sb().from('feedback').upsert(r, { onConflict: 'entry_id' }), row);
+  if (comment) notify('feedback', { id: e.id });
+}
+async function sendMessage(it, text) {
+  const { data, error } = await sb().from('messages').insert({ thread_id: it.th.id, body: text }).select().single();
+  if (error) throw error;
+  notify('message', { id: data.id });
 }
 
-/* ---------- 🗓 カレンダー（月のまとめ） ---------- */
+/* ---------- 入口の設定（年間の地図で手で直した時期・きつさの目安） ----------
+   置き場：ms_items の kind='judo', id='set'（コーチ本人だけの鍵）。入らない時はこの端末（localStorage）に保存して動く */
+const SET_KEY = 'judo-iriguchi:set';
+const JS = { loaded: false, local: false, d: { phases: {}, ratio: 1.5 } };
+async function loadSet() {
+  if (JS.loaded) return JS.d;
+  let local = null; try { local = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); } catch {}
+  let cloud = null;
+  try { const { data, error } = await sb().from('ms_items').select('data').eq('kind', 'judo').eq('id', 'set'); if (error) throw error; cloud = (data || [])[0]?.data || null; } catch {}
+  JS.d = { ...JS.d, ...(cloud || local || {}) };
+  if (!JS.d.phases || typeof JS.d.phases !== 'object') JS.d.phases = {};
+  JS.loaded = true;
+  if (!cloud && local) saveSet(true); else JS.local = false;
+  return JS.d;
+}
+let saveT = null;
+function saveSet(now) {
+  try { localStorage.setItem(SET_KEY, JSON.stringify(JS.d)); } catch {}
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    try { const { error } = await sb().from('ms_items').upsert({ owner: JR.me()?.uid, kind: 'judo', id: 'set', data: JS.d }, { onConflict: 'owner,kind,id' }); if (error) throw error; JS.local = false; }
+    catch { JS.local = true; }
+    document.querySelectorAll('.savenote').forEach((n) => { n.hidden = !JS.local; });
+  }, now ? 0 : 600);
+}
+const saveNote = () => `<p class="savenote" ${JS.local ? '' : 'hidden'}>💾 いまは「この端末だけ」に保存しています</p>`;
+
+/* ---------- 🗺 時期（My schedule の「試合・大会」から逆算） ----------
+   大会の週＝大会／その前の3週＝仕上げ／大会の次の週＝休む（次の大会が2週以内なら仕上げのまま）／ほか＝鍛える。手で直した週が勝つ（✎） */
+const PH = { build: '鍛える', peak: '仕上げ', rest: '休む', match: '大会' };
+const monOf = (d) => addDays(d, -((dowOf(d) + 6) % 7));
+function matches() {
+  return MS.events.filter((e) => e.type === 'match' && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''))
+    .map((e) => ({ date: e.date, edate: e.allDay && e.edate && e.edate > e.date ? e.edate : e.date, title: e.title || '大会' }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+function autoPhase(mon, M) {
+  const sun = addDays(mon, 6);
+  if (M.some((m) => m.date <= sun && m.edate >= mon)) return 'match';
+  const nx = M.find((m) => m.date > sun), wk = nx ? daysBetween(mon, monOf(nx.date)) / 7 : 99;
+  const pv = [...M].reverse().find((m) => m.edate < mon);
+  if (pv && daysBetween(monOf(pv.edate), mon) === 7 && wk > 2) return 'rest';
+  if (wk >= 1 && wk <= 3) return 'peak';
+  return 'build';
+}
+const matchOfWeek = (mon, M) => M.filter((m) => m.date <= addDays(mon, 6) && m.edate >= mon);
+const phaseOf = (mon, M = matches()) => JS.d.phases[mon] || autoPhase(mon, M);
+function seasonHtml(d) {
+  const M = matches(), ph = phaseOf(monOf(d), M), nx = M.find((m) => m.edate >= d);
+  let lead;
+  if (!nx) lead = '次の大会はまだ入っていません';
+  else if (nx.date <= d) lead = `🏆 きょうは ${esc(nx.title)}`;
+  else { const n = daysBetween(d, nx.date); lead = `${esc(nx.title)}まで ${n}日 <small>${md(nx.date)}${n >= 7 ? `・${Math.floor(n / 7)}週${n % 7 ? `と${n % 7}日` : ''}` : ''}</small>`; }
+  return `<span class="phc ${ph}">${PH[ph]}</span><span>${lead}</span>`;
+}
+
+/* =========================================================
+   ☀️ きょう（見ている日。◀▶・スワイプで前後の日）
+   ========================================================= */
+let dayReq = 0;
+const DAY = { menus: [] };
+function renderToday() {
+  const d = UI.day, my = ++dayReq, el = $('#p-today'), isToday = d === today();
+  el.innerHTML = `<div class="band">
+      <button class="nav" data-act="prev" aria-label="前の日">◀</button>
+      <div class="bd"><b>${jpDate(d)}</b>${isToday ? '' : '<button class="back" data-act="goToday">きょうへ</button>'}<button class="bs" id="season" data-act="openYear" aria-label="年間の地図"></button></div>
+      <button class="nav" data-act="next" aria-label="次の日">▶</button></div>
+    <div class="tgrid">
+      <section class="card sec" id="t-flow"><h3>🕒 ${isToday ? 'きょう' : 'この日'}の流れ<a class="lnk act" href="../" data-leave>予定を直す ↗</a></h3><div class="empty">読みこみ中…</div></section>
+      <section class="card sec" id="t-menu"><h3>📝 メニュー<button class="lnk act" data-act="tab" data-t="make">並べて作る ›</button></h3><div class="empty">読みこみ中…</div></section>
+      <section class="card sec" id="t-ath"><h3>🥋 選手<button class="lnk act" data-act="tab" data-t="ath">返事する ›</button></h3><div class="empty">読みこみ中…</div></section>
+      <section class="card sec" id="t-after"><h3>💭 練習のあと</h3><div class="empty">読みこみ中…</div></section>
+    </div>`;
+  const put = (id, html) => { const s = my === dayReq && $(id); if (s) s.innerHTML = s.querySelector('h3').outerHTML + html; };
+  const fail = (id) => put(id, '<div class="err">読みこめませんでした（電波を確認してください）</div>');
+
+  Promise.all([loadMS(), loadSet()]).then(() => { const s = my === dayReq && $('#season'); if (s) s.innerHTML = seasonHtml(d); }).catch(() => {});
+
+  loadMS().then(() => {
+    const rows = msOfDay(d), nowHm = isToday ? `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}` : null;
+    put('#t-flow', rows.length ? rows.map((r) => {
+      const past = nowHm && r.t && r.t !== '終日' && r.t < nowHm;
+      if (r.kind === 'event') { const e = r.e, [nm, c] = EVT[e.type] || EVT.other;
+        return `<div class="ev ${past ? 'past' : ''}"><div class="t">${esc(r.t)}</div><div><div class="n"><span style="color:${c}">●</span> ${esc(e.title || nm)}</div><div class="m">${esc(nm)}${e.place ? '・' + esc(e.place) : ''}${e.dur && !e.allDay ? `・${e.dur}分` : ''}</div></div></div>`; }
+      const l = r.l, st = l.status === 'done' ? 'やった' : l.status === 'cancelled' ? 'キャンセル' : '';
+      return `<div class="ev ${past ? 'past' : ''}"><div class="t">${esc(r.t)}</div><div><div class="n">🥋 レッスン：${esc(lessonNames(l))}</div>
+        <div class="m">${[st, l.dur ? `${l.dur}分` : '', l.place ? esc(l.place) : ''].filter(Boolean).join('・')}</div>
+        ${(l.waza || []).length ? `<div class="chips">${l.waza.map((w) => `<span class="chip">${esc(w)}</span>`).join('')}</div>` : ''}</div></div>`;
+    }).join('') : '<div class="empty">予定はありません</div>');
+  }).catch(() => fail('#t-flow'));
+
+  loadTodayMenu(my).catch(() => fail('#t-menu'));
+
+  Promise.all([noteOfDay(d), pendingList(), loadLoad().catch(() => null)]).then(([n, p, L]) => {
+    const flagged = L ? L.flagged.length : null, pains = L ? L.pains.length : null, strong = L ? L.strong : 0;
+    const total = p.entries + p.questions, [rw, rc] = rpeWord(n.rpe), [mw, mc] = moodWord(n.score);
+    put('#t-ath', `<div class="big"><b class="${total ? 'bad' : ''}">${total}</b><span>返事まち</span><small>記録 ${p.entries}・質問 ${p.questions}</small></div>
+      <div class="alist">
+        <div>⚠ きつすぎる選手 <span class="word ${flagged ? 'bad' : 'good'}">${flagged == null ? '—' : flagged ? flagged + '人' : 'なし'}</span><small>ここ1週間が前の4週の ×${+JS.d.ratio || 1.5} 以上</small></div>
+        <div>🩹 痛み <span class="word ${pains ? (strong ? 'bad' : 'warn') : 'good'}">${pains == null ? '—' : pains ? pains + '件' : 'なし'}</span><small>この14日${strong ? `・強い／頭 ${strong}` : ''}</small></div>
+        <div>🙋 ${isToday ? 'きょう' : 'この日'}の出席 <span class="word">${n.present}人</span><small>${n.watch ? `見学 ${n.watch}・` : ''}記録した人 ${n.total}</small></div>
+        <div>💪 きつさ <span class="word ${rc}">${rw}</span><small>${n.rpe == null ? '' : n.rpe.toFixed(1) + '/10'}</small>　😊 調子 <span class="word ${mc}">${mw}</span><small>${n.score == null ? '' : n.score.toFixed(1) + '/25'}</small></div>
+      </div>
+      <button class="btn blue" data-act="tab" data-t="ath">💬 ここで返事する</button>`);
+  }).catch(() => fail('#t-ath'));
+
+  Promise.all([JRget('api/reflections?date=' + d), JRget('api/carry-over?date=' + d).catch(() => null)]).then(([rs, co]) => {
+    const has = rs.filter((r) => (r.points || []).some((x) => String(x.text || '').trim()) || String(r.said || '').trim());
+    const shown = has.map((r) => { const pts = (r.points || []).filter((x) => String(x.text || '').trim());
+      return pts.length ? pts.map((x) => `<li class="${x.next ? 'next' : ''}">${esc(x.text)}</li>`).join('') : `<li>${esc(r.said)}</li>`; }).join('');
+    const carry = co && co.items && co.items.length ? `<div class="carry"><b>🔁 前の練習（${md(co.from_date)}）の「次へ」</b><br>${co.items.map(esc).join('<br>')}</div>` : '';
+    put('#t-after', `${carry}${shown ? `<ul class="pts">${shown}</ul>` : ''}
+      <form class="after" id="afterf">
+        <label><span>👍 よかった</span><textarea id="af-good" rows="1" maxlength="1000" placeholder="例：受け身がそろってきた"></textarea></label>
+        <label><span>🔧 直す</span><textarea id="af-fix" rows="1" maxlength="1000" placeholder="例：引き手が早く離れる"></textarea></label>
+        <label><span>➡️ 次へ</span><textarea id="af-next" rows="1" maxlength="1000" placeholder="次の練習でやること（次の日のメニューの上に出ます）"></textarea></label>
+        <div class="row"><button class="btn">残す</button><span class="empty">1行に1つ。あなただけが見ます</span></div><div id="af-msg"></div>
+      </form>
+      ${(rs.length && has.length) || d < today() ? `<a class="go" href="../journal/?date=${d}" data-leave>手書き・試合の反省は日誌で ↗</a>` : ''}`);
+  }).catch(() => fail('#t-after'));
+}
+
+/* メニュー（その場で直す）：書く前にその日のメニューを読み直してから、その1つだけを直す（日誌で同時に直していても消し合わない） */
+async function loadTodayMenu(my = dayReq) {
+  const d = UI.day;
+  const [menus, P] = await Promise.all([JRget('api/menus?date=' + d), loadPieces().catch(() => null)]);
+  if (my !== dayReq) return;
+  DAY.menus = menus;
+  const s = $('#t-menu'); if (!s) return;
+  const pcs = P ? P.stats.slice().sort((a, b) => b.n30 - a.n30 || b.total - a.total) : [];
+  const body = menus.length ? menus.map((m) => {
+    const items = (m.items || []).map((it, i) => ({ it, i })).filter(({ it }) => String(it.name || '').trim());
+    const rest = pcs.filter((p) => !(m.items || []).some((it) => normName(it.name).startsWith(normName(p.name)))).slice(0, 6);
+    return `<div class="menu" data-mid="${esc(m.id)}"><div class="mh"><b>${esc(m.title || '練習')}</b><span>${m.start_time ? esc(m.start_time) + (m.end_time ? '–' + esc(m.end_time) : '') : ''}</span></div>
+      ${items.length ? `<ol class="items">${items.map(({ it, i }) => `<li><span>${esc(itemName(it))}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span><button class="x" data-act="mDel" data-m="${esc(m.id)}" data-i="${i}" aria-label="外す">✕</button></li>`).join('')}</ol>` : '<div class="empty">まだ空です。下のピースを押すと入ります</div>'}
+      ${rest.length ? `<div class="pzr">${rest.map((p) => `<button data-act="mAdd" data-m="${esc(m.id)}" data-n="${esc(joinAmt(p.name, p.note))}">＋ ${esc(p.name)}</button>`).join('')}</div>` : ''}
+      <form class="addf" data-m="${esc(m.id)}"><input placeholder="＋ 練習を足す（例：投げ込み 5本×3）" maxlength="120" aria-label="練習を足す"><button class="btn sub">足す</button></form></div>`;
+  }).join('') : `<div class="empty">メニューはまだありません</div>
+      ${P && P.sets.length ? `<div class="pzr">${P.sets.map((t) => `<button class="set" data-act="mNewSet" data-t="${esc(t.id)}">📦 ${esc(t.name)}</button>`).join('')}</div>` : ''}
+      <div class="pzr"><button data-act="mNew">＋ 空のメニューを作る</button></div>`;
+  s.innerHTML = s.querySelector('h3').outerHTML + body;
+}
+async function menuOp(id, fn, label) {
+  const d = UI.day;
+  try {
+    const m = (await JRget('api/menus?date=' + d)).find((x) => x.id === id); if (!m) throw new Error('none');
+    const before = clone(m.items || []);
+    m.items = before.filter((it) => String(it.name || '').trim() || String(it.note || '').trim());
+    fn(m);
+    await JRput('api/menus/' + id, m); PZ.at = 0;
+    await loadTodayMenu();
+    if (label) undoBar(label, () => menuOp(id, (x) => { x.items = before; }));
+  } catch { toast('直せませんでした（電波を確認して、もう一度）'); }
+}
+async function newMenu(items, fromId) {
+  const d = UI.day; await loadMS().catch(() => {});
+  const pr = msOfDay(d).find((r) => r.kind === 'event' && r.e.type === 'practice');
+  const id = rid(d), body = { date: d, title: (pr && pr.e.title) || '練習', start_time: (pr && !pr.e.allDay && pr.e.time) || null, items, from_kind: fromId ? 'template' : '', from_id: fromId || '', class_id: '', created_at: new Date().toISOString() };
+  try { await JRput('api/menus/' + id, body); PZ.at = 0; await loadTodayMenu(); toast('メニューを作りました'); } catch { toast('作れませんでした（電波を確認して、もう一度）'); }
+}
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  if (f.classList.contains('addf')) { e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return; menuOp(f.dataset.m, (m) => m.items.push({ name: v.slice(0, 120), note: '' })).then(() => toast('＋ ' + v)); }
+  if (f.id === 'afterf') { e.preventDefault(); saveAfter(); }
+  if (f.id === 'addp') { e.preventDefault(); addPiece(); }
+  if (f.id === 'sform') { e.preventDefault(); runSearch($('#sq').value); }
+});
+// 練習のあと：よかった／直す／次へ → 柔道日誌の振り返り（jr_reflections）。次へ の印 → 次の練習の日のメニューの上・育つ練習帳に出る
+async function saveAfter() {
+  const lines = (id) => $(id).value.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const good = lines('#af-good'), fix = lines('#af-fix'), next = lines('#af-next'), msg = $('#af-msg');
+  if (!good.length && !fix.length && !next.length) { msg.innerHTML = '<div class="err">どれか1つ書いてください</div>'; return; }
+  const points = [...good.map((t) => ({ text: 'よかった：' + t, next: false })), ...fix.map((t) => ({ text: '直す：' + t, next: false })), ...next.map((t) => ({ text: t, next: true }))];
+  let warn = false; try { const P = await import('../journal/review-parse.mjs'); warn = P.findNameLike(points.map((x) => x.text).join('\n')).length > 0; } catch {}
+  const d = UI.day, id = rid(d);
+  msg.innerHTML = '<div class="empty">残しています…</div>';
+  try {
+    await JRput('api/reflections/' + id, { date: d, menu_id: DAY.menus[0]?.id || null, about: 'class', said: points.map((x) => x.text).join('\n'), audio: '', points, status: 'ok', name_warn: warn, created_at: new Date().toISOString() });
+    toast('✅ 残しました'); renderToday();
+  } catch { msg.innerHTML = '<div class="err">残せませんでした（電波を確認して、もう一度）</div>'; }
+}
+
+/* =========================================================
+   🧩 ピース・📦 セット（柔道日誌と同じ保存：jr_templates。ピースは id 'jr-pieces' の1行）
+   ・ピースの行がまだなければ、柔道日誌と同じはじめのピース18こ・セット4つを入れる（practice.js の seedPieces と同じ）
+   ・前の「部品箱」（ms_items judo/set の parts）は、ピースに同じ名前がなければ足す（1回だけ。parts は消さない）
+   ========================================================= */
+const PIECES_ID = 'jr-pieces';
+const PIECE_SEED = [
+  ['打ち込み', '200本'], ['3人打ち込み', '5本×6'], ['持ち上げ打ち込み', '30秒×3'], ['スピード打ち込み', '20秒×5'], ['シチュエーション打ち込み', '30秒×4'],
+  ['立技打ち込み', ''], ['打ち込みサーキット', '×2'], ['投げ込み', '5本×3'], ['寝技打ち込み', '1分×3'], ['寝技乱取り', '45秒×5'], ['世界一周', ''],
+  ['乱取り', '3分×5'], ['組み手乱取り', '30秒×8'], ['2人組トレ', ''], ['サーキット', ''], ['30秒ダッシュ', '×5'], ['内股ケンケン', ''], ['両足ジャンプ', ''],
+].map(([name, note]) => ({ name, note }));
+const SET_SEED = [
+  ['jr-set-extra', 'エクストラ', [['打ち込み', '200本'], ['3人打ち込み', '5本×6'], ['スピード打ち込み', '20秒×5'], ['投げ込み', '5本×3'], ['乱取り', '3分×6'], ['打ち込みサーキット', '×2'], ['30秒ダッシュ', '×5']]],
+  ['jr-set-advance', 'アドバンス', [['2人組トレ', ''], ['寝技打ち込み', '1分×3'], ['寝技乱取り', '45秒×5'], ['立技打ち込み', ''], ['シチュエーション打ち込み', '30秒×4'], ['打ち込みサーキット', ''], ['乱取り', '3分×5']]],
+  ['jr-set-adult', 'アダルト', [['サーキット', ''], ['3人打ち込み', ''], ['打ち込み', '30秒×5'], ['投げ込み', ''], ['今日の技', ''], ['乱取り', '2分×5']]],
+  ['jr-set-weekend', '週末 Judo', [['打ち込み', '200本'], ['持ち上げ打ち込み', ''], ['組み手反復', ''], ['投げ込み', '3本×5'], ['乱取り', '2分×8'], ['打ち込みサーキット', ''], ['30秒ダッシュ', '×4']]],
+];
+const PZ = { row: null, sets: [], menus: [], stats: [], at: 0, moved: 0 };
+const STALE = 21;
+async function readTemplates() {
+  const ts = await JRget('api/templates');
+  let row = ts.find((t) => t.id === PIECES_ID) || null;
+  if (!row) {   // はじめの1回（柔道日誌と同じ中身）
+    const now = new Date().toISOString(), names = new Set(ts.map((t) => normName(t.name)));
+    let sort = ts.length;
+    for (const [id, name, items] of SET_SEED) {
+      if (names.has(normName(name)) || ts.some((t) => t.id === id)) continue;
+      const t = { id, name, items: items.map(([n, a]) => ({ name: joinAmt(n, a), note: '' })), sort: sort++, created_at: now };
+      await JRput('api/templates/' + id, t); ts.push(t);
+    }
+    row = { id: PIECES_ID, name: '🧩 ピース', items: clone(PIECE_SEED), sort: 9999, created_at: now };
+    await JRput('api/templates/' + PIECES_ID, row); ts.push(row);
+  }
+  return { ts, row };
+}
+async function movePartsOnce(row) {
+  await loadSet();
+  if (!Array.isArray(JS.d.parts) || JS.d.partsMoved) return 0;
+  const have = new Set(row.items.map((p) => normName(p.name)));
+  const add = JS.d.parts.filter((p) => p && String(p.name || '').trim() && !have.has(normName(p.name)) && have.add(normName(p.name)))
+    .map((p) => ({ name: String(p.name).trim().slice(0, 120), note: p.minutes ? `${p.minutes}分` : '' }));
+  if (add.length) { row.items = [...row.items, ...add]; await JRput('api/templates/' + PIECES_ID, row); }
+  JS.d.partsMoved = true; saveSet(true);
+  return add.length;
+}
+// 項目の名前 → 何日に出たか（同じ日に2回でも1回）
+function itemIndex(menus) {
+  const by = new Map();
+  for (const m of menus) for (const it of m.items || []) { const k = nkey(it.name); if (!k) continue; (by.get(k) || by.set(k, new Set()).get(k)).add(m.date); }
+  return by;
+}
+async function loadPieces(force) {
+  if (PZ.row && !force && Date.now() - PZ.at < 60000) return PZ;
+  const [{ ts, row }, menus] = await Promise.all([readTemplates(), JRget('api/menus')]);
+  const moved = await movePartsOnce(row).catch(() => 0); if (moved) PZ.moved = moved;
+  const idx = itemIndex(menus), t0 = today(), m30 = addDays(t0, -29);
+  PZ.row = row; PZ.sets = ts.filter((t) => t.id !== PIECES_ID); PZ.menus = menus; PZ.at = Date.now();
+  PZ.stats = row.items.map((p, i) => ({ ...p, i })).filter((p) => String(p.name || '').trim()).map((p) => {
+    const pk = nkey(p.name), ds = pk ? [...new Set([...idx].filter(([k]) => k.includes(pk)).flatMap(([, s]) => [...s]))].filter((d) => d <= t0).sort() : [];
+    const last = ds[ds.length - 1] || null;
+    return { ...p, last, ago: last ? daysBetween(last, t0) : null, n30: ds.filter((d) => d >= m30).length, total: ds.length };
+  });
+  return PZ;
+}
+// ピースを直す：読み直してから直して保存（日誌で同時に直していても消し合わない）
+async function pieceOp(fn) {
+  try { const { row } = await readTemplates(); fn(row.items); await JRput('api/templates/' + PIECES_ID, row); PZ.at = 0; return true; }
+  catch { toast('保存できませんでした（電波を確認して、もう一度）'); return false; }
+}
+
+/* =========================================================
+   📝 練習を作る：セット・ピースを並べるだけ → 日誌のメニューに入る
+   ========================================================= */
+const TRAY_KEY = 'judo-iriguchi:tray';
+let pEdit = null;
+const tray = (() => { try { return JSON.parse(localStorage.getItem(TRAY_KEY) || 'null') || null; } catch { return null; } })() || { date: '', title: '', start: '', items: [] };
+tray.items = (tray.items || []).map((x) => ({ name: itemName(x) }));
+const saveTray = () => { try { localStorage.setItem(TRAY_KEY, JSON.stringify(tray)); } catch {} };
+async function renderMake() {
+  const el = $('#p-make');
+  if (!el.innerHTML) el.innerHTML = '<div class="empty">読みこみ中…</div>';
+  let P; try { P = await loadPieces(); } catch { el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
+  const stale = (p) => p.ago == null || p.ago >= STALE;
+  const list = UI.psort === 'old' ? [...P.stats].sort((a, b) => (b.ago ?? 1e9) - (a.ago ?? 1e9)) : [...P.stats].sort((a, b) => b.n30 - a.n30 || b.total - a.total);
+  if (!tray.date) tray.date = UI.day >= today() ? UI.day : today();
+  const dayMenus = P.menus.filter((m) => m.date === tray.date);
+  el.innerHTML = `<h2 class="ph">📝 練習を作る <small>押して並べるだけ。日誌のメニューに入ります</small></h2><div class="mgrid"><div style="display:grid;gap:12px">
+    ${P.sets.length ? `<section class="card sec"><h3>📦 セット<small class="empty" style="font-weight:700">押すと中身が全部並ぶ</small></h3>
+      <div class="sets">${P.sets.map((t) => `<button data-act="tSet" data-t="${esc(t.id)}">${esc(t.name)}<small>${(t.items || []).length}つ</small></button>`).join('')}</div></section>` : ''}
+    <section class="card sec"><h3>🧩 ピース<small class="empty" style="font-weight:700">押すと右に1つ並ぶ</small></h3>
+      ${P.moved ? `<p class="ok" style="margin:0 0 8px">前の部品箱から ${P.moved} こをピースに移しました</p>` : ''}
+      <div class="ptools"><div class="seg"><button data-act="psort" data-s="use" aria-pressed="${UI.psort !== 'old'}">よく使う順</button><button data-act="psort" data-s="old" aria-pressed="${UI.psort === 'old'}">やっていない順</button></div>
+        <span class="empty">🟧 ${STALE}日以上やっていない：${P.stats.filter(stale).length}こ</span></div>
+      <div class="parts">${list.map((p) => pEdit === p.i ? `<div class="part edit"><input id="pe-name" value="${esc(p.name)}" maxlength="120" aria-label="名前"><input id="pe-note" value="${esc(p.note || '')}" maxlength="40" placeholder="いつもの数（例 3分×5）" aria-label="いつもの数"><div class="row"><button data-act="pSave" data-i="${p.i}">保存</button><button data-act="pCancel">やめる</button><button class="del" data-act="pDel" data-i="${p.i}">消す</button></div></div>`
+        : `<button class="part ${stale(p) ? 'stale' : ''}" data-act="pAdd" data-i="${p.i}"><b>${esc(p.name)}</b>${p.note ? `<span class="pm amt">${esc(p.note)}</span>` : ''}<span class="pm">1か月 ${p.n30}回・最後 ${p.last ? `${md(p.last)}（${p.ago === 0 ? 'きょう' : p.ago + '日前'}）` : 'まだ'}</span>${stale(p) ? '<span class="st">しばらくやっていない</span>' : ''}<span class="ed" data-act="pEdit" data-i="${p.i}" role="button" aria-label="直す">✎</span></button>`).join('') || '<div class="empty">ピースがありません。下から足してください。</div>'}</div>
+      <form class="addp" id="addp"><input id="ap-name" placeholder="ピースを足す（例：移動打ち込み）" maxlength="120"><input class="m" id="ap-note" placeholder="数" maxlength="40"><button class="btn">足す</button></form>
+      <p class="empty" style="margin:10px 0 0">ピースは柔道日誌の「🧩 ピースで足す」と同じものです（どちらで直しても同じ）。</p>
+    </section></div>
+    <section class="card sec tray"><h3>📋 並べたメニュー</h3>
+      <div class="tf"><input type="date" id="t-date" value="${tray.date}" aria-label="日にち"><input type="time" id="t-start" value="${tray.start || ''}" aria-label="はじまり"><input class="full" id="t-title" value="${esc(tray.title)}" placeholder="題（例：キッズクラス）" maxlength="120"></div>
+      ${tray.items.length ? `<ol class="tl">${tray.items.map((x, i) => `<li><span>${esc(x.name)}</span><button data-act="tUp" data-i="${i}" aria-label="上へ">▲</button><button data-act="tDown" data-i="${i}" aria-label="下へ">▼</button><button data-act="tDel" data-i="${i}" aria-label="外す">✕</button></li>`).join('')}</ol>`
+        : '<div class="empty" style="padding:10px 0">セット・ピースを押すと、ここに順に並びます。</div>'}
+      <div class="tsum">${tray.items.length}こ</div>
+      <div class="tbtns">${tray.items.length ? `<button class="btn blue" data-act="tNew">${md(tray.date)} のメニューにする</button>${dayMenus.map((m) => `<button class="btn sub" data-act="tAppend" data-id="${esc(m.id)}">「${esc(m.title || '練習')}」の最後に足す</button>`).join('')}<button class="lnk" data-act="tClear" style="justify-self:start;margin-top:4px">ぜんぶ外す</button>` : ''}</div>
+      <div id="t-msg"></div>
+    </section></div>`;
+}
+async function addPiece() {
+  const name = $('#ap-name').value.trim(), note = $('#ap-note').value.trim(); if (!name) return;
+  if (PZ.row && PZ.row.items.some((p) => normName(p.name) === normName(name))) { toast('同じ名前のピースがもうあります'); return; }
+  if (await pieceOp((items) => { if (!items.some((p) => normName(p.name) === normName(name))) items.push({ name: name.slice(0, 120), note: note.slice(0, 40) }); })) { toast('＋ ピースに足しました：' + name); renderMake(); }
+}
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 't-date') { tray.date = t.value || UI.day; saveTray(); renderMake(); }
+  if (t.id === 't-title') { tray.title = t.value; saveTray(); }
+  if (t.id === 't-start') { tray.start = t.value; saveTray(); }
+});
+async function trayToJournal(appendId) {
+  const items = tray.items.map((x) => ({ name: x.name, note: '' })), msg = $('#t-msg');
+  msg.innerHTML = '<div class="empty">入れています…</div>';
+  try {
+    let body, id;
+    if (appendId) { const m = (await JRget('api/menus?date=' + tray.date)).find((x) => x.id === appendId); if (!m) throw new Error('none');
+      id = m.id; body = { ...m, items: [...(m.items || []).filter((it) => String(it.name || '').trim()), ...items] }; }
+    else { id = rid(tray.date); body = { date: tray.date, title: tray.title.trim() || '練習', start_time: tray.start || null, items, from_kind: '', from_id: '', class_id: '', created_at: new Date().toISOString() }; }
+    await JRput('api/menus/' + id, body);
+    const d = tray.date; tray.items = []; tray.title = ''; tray.start = ''; saveTray(); PZ.at = 0;
+    await renderMake();
+    $('#t-msg').innerHTML = `<div class="ok">✅ ${md(d)} のメニューに入れました <button class="lnk" data-act="openDay" data-d="${d}">きょうの画面で見る ›</button></div>`;
+  } catch { msg.innerHTML = '<div class="err">入れられませんでした（電波を確認して、もう一度押してください）</div>'; }
+}
+
+/* =========================================================
+   🥋 選手：返事まち（ここで返事）・きつさ・痛み・出席
+   ========================================================= */
+const NW = 12, NB = NW + 4;
+let LOAD = null;
+function ratioAt(arr, has, k) {
+  const prev = [1, 2, 3, 4].map((i) => k + i).filter((i) => i < arr.length);
+  if (prev.filter((i) => has[i]).length < 3) return null;
+  const avg = prev.reduce((s, i) => s + arr[i], 0) / 4;
+  return avg > 0 ? arr[k] / avg : null;
+}
+// きつさ（柔道ノートの きつさ×分）：1週間＝きょうまでの7日ずつ。⚠＝その週が前の4週の平均の ◯倍（目安 1.5）以上（前の4週のうち3週以上に記録がある人だけ）
+async function loadLoad(force) {
+  if (LOAD && !force && Date.now() - LOAD.at < 60000) return LOAD;
+  const end = today(), from = addDays(end, -7 * NB + 1);
+  const [names, rows] = await Promise.all([athleteNames(), kn('entries', 'athlete_id,day,att,rpe,minutes,pain,head', (b) => b.gte('day', from).lte('day', end)), loadSet()]);
+  const R = +JS.d.ratio || 1.5, A = new Map();
+  for (const e of rows) {
+    if (!names.has(e.athlete_id)) continue;
+    const k = Math.floor(daysBetween(e.day, end) / 7); if (k < 0 || k >= NB) continue;
+    const a = A.get(e.athlete_id) || A.set(e.athlete_id, { id: e.athlete_id, sum: Array(NB).fill(0), has: Array(NB).fill(false), pain: [] }).get(e.athlete_id);
+    a.sum[k] += (+e.minutes || 0) * (+e.rpe || 0); a.has[k] = true;
+    if (k <= 1 && ((e.pain || []).length || (e.head || []).length)) a.pain.push(e);
+  }
+  const athletes = [...A.values()].map((a) => ({ ...a, name: names.get(a.id), r: ratioAt(a.sum, a.has, 0) }));
+  const team = { sum: Array(NB).fill(0), has: Array(NB).fill(false) };
+  for (let k = 0; k < NB; k++) { const xs = athletes.filter((a) => a.has[k]); team.has[k] = xs.length > 0; team.sum[k] = xs.length ? xs.reduce((s, a) => s + a.sum[k], 0) / xs.length : 0; }
+  const flagged = athletes.filter((a) => a.r != null && a.r >= R).sort((a, b) => b.r - a.r);
+  const pains = athletes.flatMap((a) => a.pain.map((e) => ({ name: a.name, e }))).sort((x, y) => y.e.day.localeCompare(x.e.day));
+  const strong = pains.filter((p) => (p.e.pain || []).some((q) => q.level >= 3) || (p.e.head || []).length).length;
+  const att = Array.from({ length: 14 }, (_, i) => { const d = addDays(end, i - 13); return { d, n: rows.filter((e) => e.day === d && names.has(e.athlete_id) && e.att === 'present').length }; });
+  LOAD = { at: Date.now(), end, R, athletes, team, flagged, pains, strong, att };
+  return LOAD;
+}
+function barSvg(arr, R, { w = 600, h = 190, mini = false } = {}) {
+  const vals = arr.map((a) => a.v), max = Math.max(1, ...vals) * 1.12, pl = mini ? 0 : 44, pb = mini ? 0 : 22, pt = mini ? 2 : 10;
+  const bw = (w - pl) / vals.length, y = (v) => pt + (h - pt - pb) * (1 - v / max);
+  const step = max > 4000 ? 2000 : max > 2000 ? 1000 : max > 800 ? 400 : 200;
+  let g = '';
+  if (!mini) for (let t = 0; t <= max; t += step) g += `<line x1="${pl}" x2="${w}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(13,13,18,.10)"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#7a7290">${t}</text>`;
+  const bars = arr.map((a, i) => {
+    const x = pl + i * bw + (mini ? 1 : 3), bwi = bw - (mini ? 2 : 6), top = y(a.v), hh = Math.max(0, h - pb - top), r = Math.min(4, bwi / 2, hh);
+    const flag = a.r != null && a.r >= R, c = flag ? 'var(--bad)' : i === arr.length - 1 ? 'var(--acc)' : 'rgba(47,107,255,.4)';
+    const path = hh > 0 ? `M${x},${h - pb} V${top + r} Q${x},${top} ${x + r},${top} H${x + bwi - r} Q${x + bwi},${top} ${x + bwi},${top + r} V${h - pb} Z` : '';
+    const lab = mini ? '' : `${i % 2 === arr.length % 2 || i === arr.length - 1 ? `<text x="${x + bwi / 2}" y="${h - 6}" text-anchor="middle" font-size="10.5" fill="#4b4560">${md(a.end)}</text>` : ''}${flag ? `<text x="${x + bwi / 2}" y="${top - 4}" text-anchor="middle" font-size="12" fill="var(--bad)" font-weight="800">⚠</text>` : ''}`;
+    return `<g><title>${md(addDays(a.end, -6))}〜${md(a.end)}：${Math.round(a.v)}${a.r != null ? `（前の4週の ×${a.r.toFixed(2)}）` : ''}</title>${path ? `<path d="${path}" fill="${c}"/>` : ''}<rect x="${pl + i * bw}" y="0" width="${bw}" height="${h}" fill="transparent"/>${lab}</g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="1週間ごとのきつさの合計">${g}${bars}</svg>`;
+}
+const RQ = {};   // 返事を書いている途中（id → 文）
+let athReq = 0;
+const who = (name) => (UI.names ? esc(name) : '選手（🔒）');
+async function renderAth(force) {
+  const el = $('#p-ath'), my = ++athReq;
+  if (!el.innerHTML) el.innerHTML = '<div class="empty">読みこみ中…</div>';
+  let P, L, names;
+  try { [P, L, names] = await Promise.all([pendingList(force), loadLoad(force), athleteNames()]); }
+  catch { if (my === athReq) el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
+  if (my !== athReq) return;
+  const R = L.R, series = (o) => Array.from({ length: NW }, (_, i) => { const k = NW - 1 - i; return { v: o.sum[k], r: ratioAt(o.sum, o.has, k), end: addDays(L.end, -7 * k) }; });
+  const tr = ratioAt(L.team.sum, L.team.has, 0), trW = tr == null ? ['—', ''] : tr >= R ? ['上がりすぎ', 'bad'] : tr >= 1.15 ? ['少し上がった', 'warn'] : tr <= 0.7 ? ['軽め', 'good'] : ['いつも通り', 'good'];
+  const sorted = [...L.athletes].sort((a, b) => (b.r ?? -1) - (a.r ?? -1) || a.name.localeCompare(b.name, 'ja'));
+  const maxAtt = Math.max(1, ...L.att.map((x) => x.n));
+  const card = (it) => {
+    const name = names.get(it.aid) || '選手', st = RQ[it.id] || {};
+    let body;
+    if (it.k === 'e') { const e = it.e;
+      body = `<div class="tx">${esc(ATT[e.att] || '')}${e.att === 'present' && +e.rpe ? `・きつさ ${esc(rpeWord(+e.rpe)[0])}` : ''}</div>
+        ${(e.pain || []).length || (e.head || []).length ? `<div class="chips">${painChips(e)}</div>` : ''}
+        ${String(e.note || '').trim() ? `<div class="tx" style="margin-top:6px">${esc(e.note)}</div>` : ''}
+        ${it.f && it.f.comment ? `<div class="prev">前の返事：${esc(it.f.comment)}</div>` : ''}`; }
+    else body = it.msgs.map((m) => { const c = m.author_id !== it.th.athlete_id; return `<div class="msg ${c ? 'coach' : ''}"><small>${c ? 'コーチ' : '選手'}・${md(String(m.created_at).slice(0, 10))}</small><div class="tx">${esc(m.body)}</div></div>`; }).join('');
+    let act;
+    if (st.sent) act = `<div class="done">✅ ${st.sent}</div>`;
+    else if (st.confirm) act = `<div class="confirm"><b>この文を${it.k === 'e' ? '記録への返事' : '質問への返事'}として送ります（選手に届きます）</b><div class="pv">${esc(st.text)}</div>
+        <div class="row"><button class="btn sub" data-act="rqBack" data-id="${it.id}">✏️ 直す</button><button class="btn blue" data-act="rqSend" data-id="${it.id}">送る</button></div></div>`;
+    else if (st.open) act = `<textarea data-rq="${it.id}" maxlength="2000" placeholder="返事を書く（柔道ノートのコメントと同じ所に入ります）">${esc(st.text || '')}</textarea>
+        <div class="rbtn"><button class="btn" data-act="rqCheck" data-id="${it.id}">送る前に確かめる ›</button> <button class="lnk" data-act="rqClose" data-id="${it.id}" style="margin-left:12px">やめる</button></div>`;
+    else act = `<div class="rbtn"><button class="btn blue" data-act="rqOpen" data-id="${it.id}">💬 返事を書く</button></div>`;
+    return `<div class="rq" data-id="${it.id}"><div class="rh"><span class="k ${it.k === 'q' ? 'q' : ''}">${it.k === 'q' ? '❓ 質問' : '📝 記録'}</span><b>${who(name)}</b><span class="d">${md(it.date)}</span>${it.edited ? '<span class="chip w">✏️ 直した記録</span>' : ''}
+        ${it.k === 'e' && !st.sent ? `<button class="seen" data-act="rqSeen" data-id="${it.id}">👀 見たよ（返事なし）</button>` : ''}</div>${body}${act}</div>`;
+  };
+  el.innerHTML = `<h2 class="ph">🥋 選手 <button class="lock" data-act="names" aria-pressed="${UI.names}">${UI.names ? '🔓 名前を出しています（押すと隠す）' : '🔒 名前を出す'}</button></h2>
+    <div class="pgrid"><div class="col">
+      <section class="card sec"><h3>💬 返事まち <span class="word ${P.items.length ? 'bad' : 'good'}">${P.items.length ? P.items.length + '件' : 'なし'}</span><small class="empty" style="font-weight:700">記録 ${P.entries}・質問 ${P.questions}</small></h3>
+        ${P.items.length ? P.items.map(card).join('') : '<div class="empty">返事まちはありません 🎉</div>'}
+        <p class="empty" style="margin:10px 0 0">返事は柔道ノートのコメント・質問の返事と同じ所に入り、選手に通知が届きます（保護者には届きません）。</p>
+      </section>
+      <section class="card sec"><h3>🩹 痛み・頭のけが（この14日）</h3>
+        <div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat ${L.pains.length ? 'bad' : ''}"><span class="w">${L.pains.length ? L.pains.length + '件' : 'なし'}</span><span>痛みの記録</span></div><div class="stat ${L.strong ? 'bad' : ''}"><span class="w">${L.strong ? L.strong + '件' : 'なし'}</span><span>強い・頭のけが</span></div></div>
+        ${L.pains.length ? `<div style="margin-top:8px">${L.pains.map((p) => `<div class="painrow"><span class="d">${md(p.e.day)}</span><span><b>${who(p.name)}</b> <span class="chips" style="display:inline-flex">${painChips(p.e)}</span></span></div>`).join('')}</div>` : ''}
+      </section></div>
+    <div class="col">
+      <section class="card sec"><h3>📈 練習のきつさ（チーム）</h3>
+        <div class="stats">
+          <div class="stat ${tr != null && tr >= R ? 'bad' : ''}"><span class="w word ${trW[1]}">${trW[0]}</span><span>ここ1週間</span><small>${Math.round(L.team.sum[0])}（前の4週の ${tr == null ? '—' : '×' + tr.toFixed(2)}）</small></div>
+          <div class="stat ${L.flagged.length ? 'bad' : ''}"><span class="w">${L.flagged.length ? L.flagged.length + '人' : 'なし'}</span><span>⚠ きつすぎる選手</span><small>×${R} 以上</small></div>
+          <div class="stat"><span class="w">${L.athletes.length}人</span><span>記録がある選手</span></div></div>
+        <div class="chart" style="margin-top:10px">${barSvg(series(L.team), R)}<div class="cap">1本＝7日間の「きつさ（0〜10）× 練習した分」の1人あたりの合計。いちばん右がここ1週間。赤（⚠）は前の4週の平均の ×${R} 以上。</div></div>
+        <div class="ratio"><label>⚠ を出す目安 <input id="ratioIn" type="number" step="0.1" min="1.1" max="3" value="${R}" inputmode="decimal"> 倍</label><button class="lnk" data-act="ratioSave">決める</button></div>${saveNote()}
+      </section>
+      <section class="card sec"><h3>👤 選手ごと（ここ1週間 ÷ 前の4週）</h3>
+        ${UI.names ? (sorted.length ? sorted.map((a) => `<div class="arow ${a.r != null && a.r >= R ? 'flag' : ''}"><div class="nm">${a.r != null && a.r >= R ? '⚠ ' : ''}${esc(a.name)}<small>ここ1週間 ${Math.round(a.sum[0])}${a.pain.length ? '・🩹' + a.pain.length : ''}</small></div>${barSvg(series(a), R, { w: 110, h: 30, mini: true })}<div class="rt">${a.r == null ? '<span class="empty">記録が少ない</span>' : (a.r >= R ? '上がりすぎ' : 'ふつう') + `<br><small>×${a.r.toFixed(2)}</small>`}</div></div>`).join('') : '<div class="empty">まだ記録がありません</div>')
+          : `<div class="empty">⚠ ${L.flagged.length ? `${L.flagged.length}人が ×${R} 以上` : `×${R} 以上の選手はいません`}。名前は「🔒 名前を出す」を押すと出ます。</div>`}
+      </section>
+      <section class="card sec"><h3>🙋 出席（この2週間）</h3>
+        <div class="att">${L.att.map((x) => `<div class="${x.n ? '' : 'z'}" style="height:${Math.round(x.n / maxAtt * 100)}%" title="${md(x.d)}：${x.n}人"></div>`).join('')}</div>
+        <div class="attl">${L.att.map((x) => `<span>${+x.d.slice(8)}</span>`).join('')}</div>
+        <p class="empty" style="margin:6px 0 0">棒＝その日に出席した人数（いちばん多い日 ${maxAtt}人）</p>
+      </section></div></div>`;
+}
+document.addEventListener('input', (e) => { const id = e.target.dataset?.rq; if (id) RQ[id] = { ...(RQ[id] || {}), open: true, text: e.target.value }; });
+async function rqSend(id, seenOnly) {
+  const it = (PEND?.items || []).find((x) => x.id === id); if (!it) return;
+  const st = RQ[id] || {};
+  try {
+    if (seenOnly) await sendComment(it, null);
+    else if (it.k === 'e') await sendComment(it, st.text.trim());
+    else await sendMessage(it, st.text.trim());
+    RQ[id] = { sent: seenOnly ? '見たよ にしました' : '送りました' };
+    renderAth().then(() => { setTimeout(() => { delete RQ[id]; PEND = null; if (UI.tab === 'ath') renderAth(true); }, 2500); });
+  } catch { toast('送れませんでした（電波を確認して、もう一度）'); }
+}
+
+/* =========================================================
+   🔍 ふりかえる：🗓 カレンダー（この日なにやった？）・🔍 技でさがす・🗺 年間の地図
+   ========================================================= */
+function renderLook() {
+  $('#lseg').innerHTML = `<div class="seg"><button data-act="look" data-l="cal" aria-pressed="${UI.look === 'cal'}">🗓 この日なにやった？</button><button data-act="look" data-l="search" aria-pressed="${UI.look === 'search'}">🔍 技でさがす</button><button data-act="look" data-l="year" aria-pressed="${UI.look === 'year'}">🗺 年間の地図</button></div>`;
+  $('#p-cal').hidden = UI.look === 'search'; $('#p-search').hidden = UI.look !== 'search';
+  if (UI.look === 'cal') renderCal(); else if (UI.look === 'year') renderYear(); else renderSearch();
+}
 let calReq = 0;
-const calSeg = () => `<div class="calseg"><div class="seg"><button data-act="calMode" data-m="month" aria-pressed="${UI.calMode !== 'year'}">🗓 月</button><button data-act="calMode" data-m="year" aria-pressed="${UI.calMode === 'year'}">🗺 年間の地図</button></div></div>`;
 async function renderCal() {
-  if (UI.calMode === 'year') return renderYear();
   const mo = UI.month, my = ++calReq, el = $('#p-cal');
   const [y, m] = mo.split('-').map(Number), first = new Date(y, m - 1, 1), start = ymd(new Date(y, m - 1, 1 - first.getDay()));
   const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i)), from = cells[0], to = cells[41];
   const draw = (D = {}) => {
     if (my !== calReq) return;
-    el.innerHTML = `${calSeg()}<div class="calhead"><button class="nav" data-act="mprev" aria-label="前の月">◀</button><h1>${y}年${m}月</h1><button class="nav" data-act="mnext" aria-label="次の月">▶</button></div>
+    el.innerHTML = `<div class="calhead"><button class="nav" data-act="mprev" aria-label="前の月">◀</button><h1>${y}年${m}月</h1><button class="nav" data-act="mnext" aria-label="次の月">▶</button></div>
       <div class="cal">${WD.map((w) => `<div class="wd">${w}</div>`).join('')}${cells.map((d) => {
         const ms = D.ms?.[d] || [], jr = D.jr?.[d], nt = D.nt?.[d];
-        const lines = [...ms.slice(0, 2).map((t) => `<span class="ln ms">${esc(t)}</span>`), ...(jr?.menus || []).slice(0, 1).map((x) => `<span class="ln mn">${esc(x.title || 'メニュー')}${x.n ? ' ' + x.n : ''}</span>`)];
+        const lines = [...ms.slice(0, 2).map((t) => `<span class="ln ms">${esc(t)}</span>`), ...(jr?.menus || []).slice(0, 1).map((x) => `<span class="ln mn">${esc(x.title || 'メニュー')}</span>`)];
         return `<button class="d ${d.slice(0, 7) !== mo ? 'out' : ''} ${d === today() ? 'today' : ''}" data-act="openDay" data-d="${d}"><span class="dn">${+d.slice(8)}</span>${lines.join('')}
-          <span class="dots">${ms.length ? '<i style="background:var(--c-ms)"></i>' : ''}${jr?.menus?.length ? '<i style="background:var(--c-menu)"></i>' : ''}${jr?.refl?.length ? '<i style="background:var(--c-refl)"></i>' : ''}${nt ? `<em>👥${nt}</em>` : ''}</span></button>`;
+          <span class="dots">${jr?.menus?.length ? '<i style="background:#1f8a4c"></i>' : ''}${jr?.refl?.length ? '<i style="background:#8b6cf0"></i>' : ''}${nt ? `<em>👥${nt}</em>` : ''}</span></button>`;
       }).join('')}</div>
-      <div class="legend"><span><i style="background:var(--c-ms)"></i>予定</span><span><i style="background:var(--c-menu)"></i>メニュー</span><span><i style="background:var(--c-refl)"></i>振り返り</span><span>👥 柔道ノートに記録した人数</span></div>
-      <p class="empty" style="margin:10px 2px">日にちを押すと、その日の1日のページが開きます。</p>`;
+      <div class="legend"><span><i style="background:#1f8a4c"></i>メニュー</span><span><i style="background:#8b6cf0"></i>練習のあと</span><span>👥 出席した人数</span></div>
+      <p class="empty" style="margin:10px 2px">日にちを押すと、その日の「きょう」の画面（予定・メニュー・選手・練習のあと）が開きます。</p>`;
   };
   draw();
   const D = { ms: {}, jr: {}, nt: {} };
@@ -511,14 +967,12 @@ async function renderCal() {
     loadMS().then(() => { for (const d of cells) { const r = msOfDay(d); if (r.length) D.ms[d] = r.map((x) => x.kind === 'lesson' ? `${x.t} レッスン` : `${x.t === '終日' ? '' : x.t + ' '}${x.e.title || ''}`); } }),
     JRget(`api/days?from=${from}&to=${to}`).then((days) => { for (const x of days) D.jr[x.date] = x; }),
     Promise.all([athleteNames(), kn('entries', 'athlete_id,day,att', (b) => b.gte('day', from).lte('day', to))]).then(([names, rows]) => {
-      for (const r of rows) if (names.has(r.athlete_id) && (r.att === 'present' || r.att === 'watch')) D.nt[r.day] = (D.nt[r.day] || 0) + 1; }),
+      for (const r of rows) if (names.has(r.athlete_id) && r.att === 'present') D.nt[r.day] = (D.nt[r.day] || 0) + 1; }),
   ]);
   draw(D);
 }
-
-/* ---------- 🔍 さがす（メニュー・振り返り・手書き・試合の反省は柔道日誌のさがすと同じ。レッスンの技・内容も） ---------- */
 const QUICK = ['背負い', '内股', '大外', '寝技', '乱取り', '打ち込み', '組み手', '受け身'];
-const KIND = { menu: 'メニュー', refl: '振り返り', page: '手書き・文', review: '試合の反省', archive: '昔の記録', lesson: 'レッスン' };
+const KIND = { menu: 'メニュー', refl: '練習のあと', page: '手書き・文', review: '試合の反省', archive: '昔の記録', lesson: 'レッスン' };
 let sReq = 0;
 function renderSearch() {
   const el = $('#p-search');
@@ -526,7 +980,6 @@ function renderSearch() {
     el.innerHTML = `<form class="sbox" id="sform"><input id="sq" type="search" placeholder="技の名前・言葉（例：背負い）" autocomplete="off" enterkeyhint="search"><button class="btn">さがす</button></form>
       <div class="quick">${QUICK.map((w) => `<button data-act="quick" data-q="${esc(w)}">${esc(w)}</button>`).join('')}</div><div id="sres"></div>`;
     el.dataset.ready = '1';
-    $('#sform').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('#sq').value); });
   }
 }
 async function runSearch(q) {
@@ -534,7 +987,7 @@ async function runSearch(q) {
   $('#sq').value = q;
   if (!q) { box.innerHTML = ''; return; }
   box.innerHTML = '<div class="count">さがしています…</div>';
-  // 送りがなの「ゆれ」も拾う：「背負い」なら「背負」でもさがす（背負い投げ・背負投 の両方が出る）
+  // 送りがなの「ゆれ」も拾う：「背負い」なら「背負」でもさがす
   const stem = q.split(/[\s　]+/).map((w) => { const s = w.replace(/[ぁ-ん]+$/, ''); return s.length >= 2 ? s : w; }).join(' ');
   let hits = [];
   try {
@@ -556,79 +1009,15 @@ async function runSearch(q) {
   for (const h of hits) { if (!/^\d{4}-\d{2}-\d{2}$/.test(h.date || '')) continue; (by.get(h.date) || by.set(h.date, []).get(h.date)).push(h); }
   const days = [...by.keys()].sort().reverse();
   box.innerHTML = `<div class="count">「${esc(q)}」をやった日：<b>${days.length}</b>日</div><div class="sres">${days.map((d) => `<button class="card sday" data-act="openDay" data-d="${d}">
-      <div class="sd"><b>${jpDate(d)}</b><span>${d.slice(0, 4)}年</span><span class="go">1日のページ ›</span></div>
+      <div class="sd"><b>${jpDate(d)}</b><span>${d.slice(0, 4)}年</span><span class="gd">この日を見る ›</span></div>
       ${by.get(d).slice(0, 4).map((h) => `<div class="hit"><span class="k ${h.kind}">${KIND[h.kind] || h.label || ''}</span><span>${esc(h.pre || '')}<mark>${esc(h.hit || '')}</mark>${esc(h.post || '')}</span></div>`).join('')}
     </button>`).join('') || '<div class="empty">見つかりませんでした</div>'}</div>`;
-}
-
-/* ---------- 入口の設定（年間の地図で手で直した時期・きつさの目安・部品箱） ----------
-   置き場：ms_items の kind='judo', id='set'（コーチ本人だけの鍵のまま）。supabase/judo-iriguchi.sql を流すまでは
-   その種類が入らないので、この端末（localStorage）に保存して動く。流したあとに開くと、端末の分をクラウドへ移す */
-const SET_KEY = 'judo-iriguchi:set';
-const JS = { loaded: false, local: false, d: { phases: {}, ratio: 1.5, parts: null } };
-async function loadSet() {
-  if (JS.loaded) return JS.d;
-  let local = null; try { local = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); } catch {}
-  let cloud = null;
-  try { const { data, error } = await sb().from('ms_items').select('data').eq('kind', 'judo').eq('id', 'set'); if (error) throw error; cloud = (data || [])[0]?.data || null; } catch {}
-  JS.d = { ...JS.d, ...(cloud || local || {}) };
-  if (!JS.d.phases || typeof JS.d.phases !== 'object') JS.d.phases = {};
-  JS.loaded = true;
-  if (!cloud && local) saveSet(true); else JS.local = false;   // 端末だけの分があれば、クラウドに移せるか試す
-  return JS.d;
-}
-let saveT = null;
-function saveSet(now) {
-  try { localStorage.setItem(SET_KEY, JSON.stringify(JS.d)); } catch {}
-  clearTimeout(saveT);
-  saveT = setTimeout(async () => {
-    try { const { error } = await sb().from('ms_items').upsert({ owner: JR.me()?.uid, kind: 'judo', id: 'set', data: JS.d }, { onConflict: 'owner,kind,id' }); if (error) throw error; JS.local = false; }
-    catch { JS.local = true; }
-    document.querySelectorAll('.savenote').forEach((n) => { n.hidden = !JS.local; });
-  }, now ? 0 : 600);
-}
-const saveNote = () => `<p class="savenote" ${JS.local ? '' : 'hidden'}>💾 いまは「この端末だけ」に保存しています（クラウドの準備ができると、どの端末でも同じになります）</p>`;
-let toastT = null;
-function toast(msg) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.append(t); }
-  t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 1800); }
-
-/* ---------- 🗺 年間の地図（My schedule の「試合・大会」から逆算） ----------
-   自動の決まり：大会の週＝大会／その前の3週＝仕上げ／大会の次の週＝休む（次の大会が2週以内なら仕上げのまま）／ほか＝鍛える
-   本人が指で直した週（JS.d.phases）は、そちらが勝つ（✎ の印） */
-const PH = { build: '鍛える', peak: '仕上げ', rest: '休む', match: '大会' };
-const daysBetween = (a, b) => { const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number); return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 864e5); };
-const monOf = (d) => addDays(d, -((dowOf(d) + 6) % 7));
-const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
-function matches() {
-  return MS.events.filter((e) => e.type === 'match' && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''))
-    .map((e) => ({ date: e.date, edate: e.allDay && e.edate && e.edate > e.date ? e.edate : e.date, title: e.title || '大会' }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-function autoPhase(mon, M) {
-  const sun = addDays(mon, 6);
-  if (M.some((m) => m.date <= sun && m.edate >= mon)) return 'match';
-  const nx = M.find((m) => m.date > sun), wk = nx ? daysBetween(mon, monOf(nx.date)) / 7 : 99;
-  const pv = [...M].reverse().find((m) => m.edate < mon);
-  if (pv && daysBetween(monOf(pv.edate), mon) === 7 && wk > 2) return 'rest';
-  if (wk >= 1 && wk <= 3) return 'peak';
-  return 'build';
-}
-const matchOfWeek = (mon, M) => M.filter((m) => m.date <= addDays(mon, 6) && m.edate >= mon);
-const phaseOf = (mon, M = matches()) => JS.d.phases[mon] || autoPhase(mon, M);
-function seasonHtml(d) {
-  const M = matches(), ph = phaseOf(monOf(d), M), nx = M.find((m) => m.edate >= d);
-  let lead;
-  if (!nx) lead = '<span class="big">次の大会はまだ入っていません</span>';
-  else if (nx.date <= d) lead = `<span class="big">🏆 きょうは ${esc(nx.title)}</span>`;
-  else { const n = daysBetween(d, nx.date), w = Math.floor(n / 7), r = n % 7;
-    lead = `<span class="big">次の大会まで ${n < 7 ? `あと${n}日` : `${w}週${r ? `と${r}日` : ''}`}</span>（${esc(nx.title)} ${md(nx.date)}）`; }
-  return `<span>🗺</span><span>${lead}<br>今は <span class="phc ${ph}">${PH[ph]}</span> の時期</span><span class="go">年間の地図 ›</span>`;
 }
 let paintFrom = null;
 async function renderYear() {
   const el = $('#p-cal'), my = ++calReq;
-  el.innerHTML = calSeg() + '<div class="empty">読みこみ中…</div>';
-  try { await Promise.all([loadMS(), loadSet()]); } catch { if (my === calReq) el.innerHTML = calSeg() + '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
+  el.innerHTML = '<div class="empty">読みこみ中…</div>';
+  try { await Promise.all([loadMS(), loadSet()]); } catch { if (my === calReq) el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
   if (my !== calReq) return;
   const y = UI.year, M = matches(), now = monOf(today());
   let w = monOf(`${y}-01-01`); if (w < `${y}-01-01`) w = addDays(w, 7);
@@ -639,16 +1028,13 @@ async function renderYear() {
       <span class="wd">${md(w)}〜</span><span class="wl">${mm.length ? '🏆 ' + esc(mm.map((m) => m.title).join('・')) : PH[ph]}</span></button>`);
   }
   const B = [['', '👀 見るだけ', ''], ['build', '鍛える', 'var(--ph-build)'], ['peak', '仕上げ', 'var(--ph-peak)'], ['rest', '休む', 'var(--ph-rest)'], ['auto', '↺ 自動にもどす', '']];
-  el.innerHTML = `${calSeg()}
-    <button class="card season" data-act="openDay" data-d="${today()}">${seasonHtml(today()).replace('年間の地図 ›', 'きょうのページ ›')}</button>
-    <div class="yhead"><button class="nav" data-act="yprev" aria-label="前の年">◀</button><h1>${y}年</h1><button class="nav" data-act="ynext" aria-label="次の年">▶</button></div>
+  el.innerHTML = `<div class="yhead"><button class="nav" data-act="yprev" aria-label="前の年">◀</button><h1>${y}年</h1><button class="nav" data-act="ynext" aria-label="次の年">▶</button></div>
     <div class="brush"><span>直す：</span>${B.map(([k, t, c]) => `<button data-act="brush" data-b="${k}" aria-pressed="${UI.brush === k}">${c ? `<i style="background:${c}"></i>` : ''}${t}</button>`).join('')}</div>
-    <p class="yhelp">${UI.brush ? `「${B.find((b) => b[0] === UI.brush)[1]}」を選んでいます。週を押す・指でなぞると、まとめて変わります。` : '色を選んでから週を押すと、時期を直せます（指でなぞると続けて）。見るだけのときに週を押すと、その週の1日のページが開きます。'}</p>
+    <p class="yhelp">${UI.brush ? `「${B.find((b) => b[0] === UI.brush)[1]}」を選んでいます。週を押す・指でなぞると、まとめて変わります。` : '色を選んでから週を押すと、時期を直せます（指でなぞると続けて）。見るだけのときに週を押すと、その週の「きょう」の画面が開きます。'}</p>
     <div class="ymap ${UI.brush ? 'painting' : ''}" id="ymap">${byM.map((ws, i) => ws.length ? `<div class="mrow"><div class="ml">${i + 1}月</div><div class="wks">${ws.join('')}</div></div>` : '').join('')}</div>
     <div class="ycount"><span class="phc build">鍛える ${cnt.build}週</span><span class="phc peak">仕上げ ${cnt.peak}週</span><span class="phc rest">休む ${cnt.rest}週</span><span class="phc match">大会 ${cnt.match}週</span></div>
-    <p class="empty" style="margin:8px 2px">大会は My schedule の「試合・大会」の予定から自動で入ります。✎ は手で直した週。${M.length ? '' : '（まだ大会の予定がありません）'}</p>${saveNote()}`;
+    <p class="empty" style="margin:8px 2px">大会は予定の「試合・大会」から自動で入ります。✎ は手で直した週。${M.length ? '' : '（まだ大会の予定がありません）'}</p>${saveNote()}`;
 }
-// なぞって塗る（指・マウス・ペン）。週の上を通ったら、その週を選んだ色にする
 function paintAt(x, y) {
   const w = document.elementFromPoint(x, y)?.closest?.('.wk'); if (!w || paintFrom?.has(w.dataset.w)) return;
   paintFrom.add(w.dataset.w);
@@ -659,266 +1045,102 @@ function paintAt(x, y) {
   if (!w.querySelector('.wl').textContent.startsWith('🏆')) w.querySelector('.wl').textContent = PH[ph];
 }
 $('#p-cal').addEventListener('pointerdown', (e) => {
-  if (UI.calMode !== 'year' || !UI.brush || !e.target.closest('#ymap .wk')) return;
+  if (UI.look !== 'year' || !UI.brush || !e.target.closest('#ymap .wk')) return;
   e.preventDefault(); paintFrom = new Set(); paintAt(e.clientX, e.clientY);
 });
 document.addEventListener('pointermove', (e) => { if (paintFrom) { e.preventDefault(); paintAt(e.clientX, e.clientY); } }, { passive: false });
 const paintEnd = () => { if (!paintFrom) return; const n = paintFrom.size; paintFrom = null; saveSet(); if (n) renderYear(); };
 document.addEventListener('pointerup', paintEnd); document.addEventListener('pointercancel', paintEnd);
 
-/* ---------- 📈 練習のきつさ（柔道ノートの記録：きつさ×練習した分。🔒 読むだけ・柔道ノートには何も書かない） ----------
-   1週間＝きょうまでの7日ずつ（いちばん右が「ここ1週間」）。印：その週が、その前の4週の平均の ◯倍（目安 1.5・直せる）以上
-   比べる前の4週のうち3週以上に記録がある人だけ印を出す（記録を始めたばかりの人に印が出つづけないように） */
-const PAINP = { head: '頭', neck: '首', shoulder: '肩', elbow: '肘', hand: '手首・指', back: '腰', knee: '膝', ankle: '足首', other: 'その他・体調' };
-const HEADS = { hit: '頭を打った', headache: '頭痛', nausea: '吐き気', dizzy: 'めまい', foggy: 'ぼんやり' };
-const LV = ['', '軽い', '中くらい', '強い'];
-const NW = 12, NB = NW + 4;
-let ldReq = 0;
-function ratioAt(arr, has, k) {
-  const prev = [1, 2, 3, 4].map((i) => k + i).filter((i) => i < arr.length);
-  if (prev.filter((i) => has[i]).length < 3) return null;
-  const avg = prev.reduce((s, i) => s + arr[i], 0) / 4;
-  return avg > 0 ? arr[k] / avg : null;
-}
-function barSvg(arr, R, { w = 600, h = 190, mini = false } = {}) {
-  // arr：古い→新しい（NW 本）。ratios：同じ並び
-  const vals = arr.map((a) => a.v), max = Math.max(1, ...vals) * 1.12, pl = mini ? 0 : 44, pb = mini ? 0 : 22, pt = mini ? 2 : 10;
-  const bw = (w - pl) / vals.length, y = (v) => pt + (h - pt - pb) * (1 - v / max);
-  const step = max > 4000 ? 2000 : max > 2000 ? 1000 : max > 800 ? 400 : 200;
-  let g = '';
-  if (!mini) for (let t = 0; t <= max; t += step) g += `<line x1="${pl}" x2="${w}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(30,40,80,.10)"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#8a8fa0">${t}</text>`;
-  const bars = arr.map((a, i) => {
-    const x = pl + i * bw + (mini ? 1 : 3), bwi = bw - (mini ? 2 : 6), top = y(a.v), hh = Math.max(0, h - pb - top), r = Math.min(4, bwi / 2, hh);
-    const flag = a.r != null && a.r >= R, c = flag ? 'var(--bad)' : i === arr.length - 1 ? 'var(--acc)' : 'rgba(53,82,212,.45)';
-    const path = hh > 0 ? `M${x},${h - pb} V${top + r} Q${x},${top} ${x + r},${top} H${x + bwi - r} Q${x + bwi},${top} ${x + bwi},${top + r} V${h - pb} Z` : '';
-    const lab = mini ? '' : `${i % 2 === arr.length % 2 || i === arr.length - 1 ? `<text x="${x + bwi / 2}" y="${h - 6}" text-anchor="middle" font-size="10.5" fill="#5b6072">${md(a.end)}</text>` : ''}${flag ? `<text x="${x + bwi / 2}" y="${top - 4}" text-anchor="middle" font-size="12" fill="var(--bad)" font-weight="800">⚠</text>` : ''}`;
-    return `<g><title>${md(addDays(a.end, -6))}〜${md(a.end)}：${Math.round(a.v)}${a.r != null ? `（前の4週の ×${a.r.toFixed(2)}）` : ''}</title>${path ? `<path d="${path}" fill="${c}"/>` : ''}<rect x="${pl + i * bw}" y="0" width="${bw}" height="${h}" fill="transparent"/>${lab}</g>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="1週間ごとのきつさの合計">${g}${bars}</svg>`;
-}
-async function renderLoad() {
-  const el = $('#p-players'), my = ++ldReq;
-  el.innerHTML = '<div class="empty">読みこみ中…</div>';
-  const end = today(), from = addDays(end, -7 * NB + 1);
-  let names, rows;
-  try { [names, rows] = await Promise.all([athleteNames(), kn('entries', 'athlete_id,day,att,rpe,minutes,pain,head', (b) => b.gte('day', from).lte('day', end)), loadSet()]); }
-  catch { if (my === ldReq) el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
-  if (my !== ldReq) return;
-  const R = +JS.d.ratio || 1.5;
-  const A = new Map();   // 選手ごと：週ごとの合計（0＝ここ1週間）
-  for (const e of rows) {
-    if (!names.has(e.athlete_id)) continue;
-    const k = Math.floor(daysBetween(e.day, end) / 7); if (k < 0 || k >= NB) continue;
-    const a = A.get(e.athlete_id) || A.set(e.athlete_id, { id: e.athlete_id, sum: Array(NB).fill(0), has: Array(NB).fill(false), pain: [] }).get(e.athlete_id);
-    a.sum[k] += (+e.minutes || 0) * (+e.rpe || 0); a.has[k] = true;
-    if (k <= 1 && ((e.pain || []).length || (e.head || []).length)) a.pain.push(e);
-  }
-  const athletes = [...A.values()].map((a) => ({ ...a, name: names.get(a.id), r: ratioAt(a.sum, a.has, 0) }));
-  // チーム：その週に記録があった人の、1人あたりの合計
-  const team = { sum: Array(NB).fill(0), has: Array(NB).fill(false) };
-  for (let k = 0; k < NB; k++) { const xs = athletes.filter((a) => a.has[k]); team.has[k] = xs.length > 0; team.sum[k] = xs.length ? xs.reduce((s, a) => s + a.sum[k], 0) / xs.length : 0; }
-  const series = (o) => Array.from({ length: NW }, (_, i) => { const k = NW - 1 - i; return { v: o.sum[k], r: ratioAt(o.sum, o.has, k), end: addDays(end, -7 * k) }; });
-  const tr = ratioAt(team.sum, team.has, 0), prev4 = [1, 2, 3, 4].reduce((s, i) => s + team.sum[i], 0) / 4;
-  const flagged = athletes.filter((a) => a.r != null && a.r >= R).sort((a, b) => b.r - a.r);
-  const pains = athletes.flatMap((a) => a.pain.map((e) => ({ name: a.name, e }))).sort((x, y) => y.e.day.localeCompare(x.e.day));
-  const strong = pains.filter((p) => (p.e.pain || []).some((q) => q.level >= 3) || (p.e.head || []).length).length;
-  const painChips = (e) => [...(e.pain || []).map((q) => `<span class="chip ${q.level >= 2 ? 'x' : 'w'}">${esc(q.part === 'other' && q.detail ? q.detail : PAINP[q.part] || q.part)}・${LV[q.level] || ''}</span>`), ...(e.head || []).map((k) => `<span class="chip x">⚠ ${HEADS[k] || k}</span>`)].join('');
-  const sorted = [...athletes].sort((a, b) => (b.r ?? -1) - (a.r ?? -1) || a.name.localeCompare(b.name, 'ja'));
-  el.innerHTML = `<div class="grid day"><div class="col">
-    <section class="card sec"><h2><i class="tag" style="background:var(--acc)"></i>📈 練習のきつさ（チーム・1人あたり）</h2>
-      <div class="lstats">
-        <div class="stat"><b>${Math.round(team.sum[0])}</b><span>ここ1週間</span><small>${md(addDays(end, -6))}〜${md(end)}</small></div>
-        <div class="stat"><b>${Math.round(prev4)}</b><span>前の4週の平均</span></div>
-        <div class="stat ${tr != null && tr >= R ? 'flag' : ''}"><b>${tr == null ? '—' : '×' + tr.toFixed(2)}</b><span>くらべると${tr != null && tr >= R ? ' ⚠' : ''}</span></div>
-        <div class="stat ${flagged.length ? 'flag' : ''}"><b>${flagged.length}</b><span>⚠ の選手</span><small>×${R} 以上</small></div></div>
-      <div class="chart">${barSvg(series(team), R)}<div class="cap">1本＝7日間の「きつさ（0〜10）× 練習した分」の合計。いちばん右がここ1週間。⚠（赤）は、その前の4週の平均の ×${R} 以上に上がった週。棒を押す・マウスを乗せると数字が出ます。</div></div>
-      <div class="ratio"><label>⚠ を出す目安 <input id="ratioIn" type="number" step="0.1" min="1.1" max="3" value="${R}" inputmode="decimal"> 倍</label><button class="lnk" data-act="ratioSave">決める</button><span class="empty">（はじめは 1.5）</span></div>${saveNote()}
-    </section>
-    <section class="card sec"><h2><i class="tag" style="background:var(--bad)"></i>🩹 痛み・頭のけが（この14日）</h2>
-      <div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat ${pains.length ? 'bad' : ''}"><b>${pains.length}</b><span>痛みの記録</span></div><div class="stat ${strong ? 'bad' : ''}"><b>${strong}</b><span>強い・頭のけが</span></div></div>
-      ${pains.length ? `<details class="names"><summary>🔒 だれか見る（コーチだけ）</summary><div style="margin-top:8px">${pains.map((p) => `<div class="painrow"><span class="d">${md(p.e.day)}</span><span><b>${esc(p.name)}</b> <span class="chips" style="display:inline-flex">${painChips(p.e)}</span></span></div>`).join('')}</div></details>` : '<div class="empty" style="margin-top:8px">痛みの記録はありません</div>'}
-    </section></div><div class="col">
-    <section class="card sec"><h2><i class="tag" style="background:var(--c-note)"></i>選手ごと（ここ1週間 ÷ 前の4週の平均）</h2>
-      <div class="subline" style="margin-top:0">⚠ ${flagged.length ? `<span class="flagtxt">${flagged.length}人</span>が ×${R} 以上` : `×${R} 以上の選手はいません`}・記録がある選手 ${athletes.length}人</div>
-      ${athletes.length ? `<details class="names"><summary>🔒 名前を見る（コーチだけ）</summary><div style="margin-top:6px">${sorted.map((a) => `<div class="arow ${a.r != null && a.r >= R ? 'flag' : ''}"><div class="nm">${a.r != null && a.r >= R ? '⚠ ' : ''}${esc(a.name)}<small>ここ1週間 ${Math.round(a.sum[0])}${a.pain.length ? ' ・🩹' + a.pain.length : ''}</small>${a.pain.length ? `<div class="chips">${a.pain.map((e) => painChips(e)).join('')}</div>` : ''}</div>${barSvg(series(a), R, { w: 120, h: 30, mini: true })}<div class="rt">${a.r == null ? '<span class="empty">記録が少ない</span>' : '×' + a.r.toFixed(2)}</div></div>`).join('')}</div></details>` : '<div class="empty" style="margin-top:8px">まだ記録がありません</div>'}
-      <p class="empty" style="margin:10px 0 0">柔道ノートの記録を読むだけです。柔道ノートには何も書きません。選手・保護者には出ません。</p>
-    </section></div></div>`;
-}
-
-/* ---------- 🧩 メニューの部品箱（日誌のメニューから。部品を並べて、その日のメニューを日誌に入れる） ---------- */
-const TRAY_KEY = 'judo-iriguchi:tray';
-const nkey = (s) => String(s || '').normalize('NFKC').replace(/[\s・、，,。．.（）()「」\-ー～〜:：]/g, '').toLowerCase();
-let PM = { menus: null, at: 0 }, pEdit = null;
-const tray = (() => { try { return JSON.parse(localStorage.getItem(TRAY_KEY) || 'null') || null; } catch { return null; } })() || { date: '', title: '', start: '', items: [] };
-const saveTray = () => { try { localStorage.setItem(TRAY_KEY, JSON.stringify(tray)); } catch {} };
-const rid = (d) => d + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
-async function loadMenus(force) { if (!PM.menus || force || Date.now() - PM.at > 60000) { PM.menus = await JRget('api/menus'); PM.at = Date.now(); } return PM.menus; }
-// 日誌の項目の名前 → 何日に出たか（同じ日に2回でも1回と数える）
-function itemIndex(menus) {
-  const by = new Map();
-  for (const m of menus) for (const it of m.items || []) {
-    const name = String(it.name || '').trim(), k = nkey(name); if (!k) continue;
-    const o = by.get(k) || by.set(k, { k, names: new Map(), dates: new Set(), mins: new Map() }).get(k);
-    o.names.set(name, (o.names.get(name) || 0) + 1); o.dates.add(m.date); if (it.minutes) o.mins.set(it.minutes, (o.mins.get(it.minutes) || 0) + 1);
-  }
-  const top = (mp) => [...mp].sort((a, b) => b[1] - a[1])[0]?.[0];
-  return [...by.values()].map((o) => ({ k: o.k, name: top(o.names), minutes: top(o.mins) || 0, dates: [...o.dates].sort() }));
-}
-// 部品がやった日：項目の名前が部品の名前と同じ、または部品の名前をふくむ（「打ち込み」→「背負いの打ち込み」も数える）
-function partDates(p, idx) {
-  const pk = nkey(p.name); if (!pk) return [];
-  return [...new Set(idx.filter((o) => o.k === pk || o.k.includes(pk)).flatMap((o) => o.dates))].filter((d) => d <= today()).sort();
-}
-const STALE = 21;
-async function renderParts() {
-  const el = $('#p-parts');
-  if (!el.innerHTML) el.innerHTML = '<div class="empty">読みこみ中…</div>';
-  let menus; try { [menus] = await Promise.all([loadMenus(), loadSet()]); } catch { el.innerHTML = '<div class="err">読みこめませんでした（電波を確認してください）</div>'; return; }
-  const idx = itemIndex(menus), t0 = today(), m30 = addDays(t0, -29);
-  const freq = idx.map((o) => ({ ...o, n: o.dates.length })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ja'));
-  let firstTime = false;
-  if (!Array.isArray(JS.d.parts)) { JS.d.parts = freq.slice(0, 10).map((o) => ({ name: o.name, minutes: o.minutes })); firstTime = true; }
-  const P = JS.d.parts.map((p, i) => { const ds = partDates(p, idx), last = ds[ds.length - 1] || null;
-    return { ...p, i, last, ago: last ? daysBetween(last, t0) : null, n30: ds.filter((d) => d >= m30).length, total: ds.length }; });
-  const stale = (p) => p.ago == null || p.ago >= STALE;
-  const list = UI.psort === 'old' ? [...P].sort((a, b) => (b.ago ?? 1e9) - (a.ago ?? 1e9)) : [...P].sort((a, b) => b.n30 - a.n30 || b.total - a.total);
-  const have = new Set(P.map((p) => nkey(p.name)));
-  const cands = freq.filter((o) => !have.has(o.k)).slice(0, 24);
-  if (!tray.date) tray.date = UI.day >= today() ? UI.day : today();   // 見ている日（過ぎた日なら、きょう）
-  const tot = tray.items.reduce((s, x) => s + (+x.minutes || 0), 0);
-  const dayMenus = menus.filter((m) => m.date === tray.date);
-  el.innerHTML = `<div class="pgrid"><div>
-    <section class="card sec"><h2><i class="tag" style="background:var(--c-menu)"></i>🧩 メニューの部品箱 <span class="empty" style="font-weight:600">押すと「メニューを組む」に並びます</span></h2>
-      <div class="ptools"><div class="seg"><button data-act="psort" data-s="use" aria-pressed="${UI.psort !== 'old'}">よく使う順</button><button data-act="psort" data-s="old" aria-pressed="${UI.psort === 'old'}">やっていない順</button></div>
-        <span class="empty">🟧 ＝ ${STALE}日以上やっていない（${P.filter(stale).length}こ）</span></div>
-      ${firstTime ? `<p class="subline" style="margin:0 0 8px">日誌のメニューによく出る ${P.length} こを、はじめの部品にしました。いらないものは ✎ で消せます。</p>` : ''}
-      <div class="parts">${list.map((p) => pEdit === p.i ? `<div class="part edit"><input id="pe-name" value="${esc(p.name)}" maxlength="60" aria-label="名前"><input id="pe-min" type="number" min="0" max="300" value="${p.minutes || ''}" placeholder="分" inputmode="numeric" aria-label="分"><div class="row"><button data-act="pSave" data-i="${p.i}">保存</button><button class="del" data-act="pDel" data-i="${p.i}">消す</button><button data-act="pCancel">やめる</button></div></div>`
-        : `<button class="part ${stale(p) ? 'stale' : ''}" data-act="pAdd" data-i="${p.i}"><b>${esc(p.name)}</b><span class="pm">${p.minutes ? `⏱${p.minutes}分・` : ''}1か月 ${p.n30}回</span><span class="pm">最後：${p.last ? `${md(p.last)}（${p.ago === 0 ? 'きょう' : p.ago + '日前'}）` : 'まだ'}</span>${stale(p) ? '<span class="st">しばらくやっていない</span>' : ''}<span class="ed" data-act="pEdit" data-i="${p.i}" role="button" aria-label="直す">✎</span></button>`).join('') || '<div class="empty">部品がありません。下から足してください。</div>'}</div>
-      <form class="addp" id="addp"><input id="ap-name" placeholder="部品を足す（例：移動打ち込み）" maxlength="60"><input class="m" id="ap-min" type="number" min="0" max="300" placeholder="分" inputmode="numeric"><button class="btn">足す</button></form>
-      ${cands.length ? `<details style="margin-top:12px"><summary class="lnk" style="cursor:pointer;list-style:none">📓 日誌によく出る項目から足す（${cands.length}）</summary><div class="cands">${cands.map((o) => `<button data-act="pCand" data-k="${esc(o.k)}">＋ ${esc(o.name)}<em>${o.n}日</em></button>`).join('')}</div></details>` : ''}
-      ${saveNote()}
-    </section></div>
-    <section class="card sec tray"><h2><i class="tag" style="background:var(--acc)"></i>📋 メニューを組む</h2>
-      <div class="tf"><input type="date" id="t-date" value="${tray.date}" aria-label="日にち"><input type="time" id="t-start" value="${tray.start || ''}" aria-label="はじまり"><input class="full" id="t-title" value="${esc(tray.title)}" placeholder="題（例：キッズクラス）" maxlength="120"></div>
-      ${tray.items.length ? `<ol class="tl">${tray.items.map((x, i) => `<li><span>${esc(x.name)}</span><input type="number" min="0" max="300" value="${x.minutes || ''}" placeholder="分" data-tmin="${i}" inputmode="numeric" aria-label="分"><button data-act="tUp" data-i="${i}" aria-label="上へ">▲</button><button data-act="tDown" data-i="${i}" aria-label="下へ">▼</button><button data-act="tDel" data-i="${i}" aria-label="消す">✕</button></li>`).join('')}</ol>`
-        : '<div class="empty" style="padding:10px 0">左の部品を押すと、ここに順に並びます。</div>'}
-      <div class="tsum"><span>${tray.items.length}こ</span><span>合計 ${tot}分${tot >= 60 ? `（${Math.floor(tot / 60) ? Math.floor(tot / 60) + '時間' : ''}${tot % 60 ? (tot % 60) + '分' : ''}）` : ''}</span></div>
-      <div class="tbtns">${tray.items.length ? `<button class="btn" data-act="tNew">📓 ${md(tray.date)} の新しいメニューとして日誌に入れる</button>${dayMenus.map((m) => `<button class="sub" data-act="tAppend" data-id="${esc(m.id)}">「${esc(m.title || '練習')}」の最後に足す</button>`).join('')}<button class="lnk" data-act="tClear" style="justify-self:start;margin-top:4px">ぜんぶ外す</button>` : ''}</div>
-      <div id="t-msg"></div>
-    </section></div>`;
-  if (firstTime) JS.d.partsAuto = true;
-}
-document.addEventListener('submit', (e) => {
-  if (e.target.id !== 'addp') return; e.preventDefault();
-  const name = $('#ap-name').value.trim(); if (!name) return;
-  JS.d.parts.push({ name: name.slice(0, 60), minutes: Math.max(0, Math.min(300, +$('#ap-min').value || 0)) }); saveSet(); renderParts(); toast('＋ 部品に足しました：' + name);
-});
-document.addEventListener('change', (e) => {
-  const t = e.target;
-  if (t.id === 't-date') { tray.date = t.value || UI.day; saveTray(); renderParts(); }
-  if (t.id === 't-title') { tray.title = t.value; saveTray(); }
-  if (t.id === 't-start') { tray.start = t.value; saveTray(); }
-  if (t.dataset.tmin != null) { tray.items[+t.dataset.tmin].minutes = Math.max(0, Math.min(300, +t.value || 0)); saveTray(); renderParts(); }
-});
-async function trayToJournal(appendId) {
-  const items = tray.items.map((x) => ({ name: x.name, minutes: +x.minutes || 0, note: '' })), msg = $('#t-msg');
-  msg.innerHTML = '<div class="empty">日誌に入れています…</div>';
-  try {
-    let body, id;
-    if (appendId) { const m = (await JRget('api/menus?date=' + tray.date)).find((x) => x.id === appendId); if (!m) throw new Error('none');
-      id = m.id; body = { ...m, items: [...(m.items || []), ...items] }; }
-    else { id = rid(tray.date); body = { date: tray.date, title: tray.title.trim() || '練習', start_time: tray.start || null, items, from_kind: '', from_id: '', class_id: '', created_at: new Date().toISOString() }; }
-    const r = await JR.fetch('api/menus/' + id, { method: 'PUT', body: JSON.stringify(body) }); if (!r.ok) throw new Error('put ' + r.status);
-    const d = tray.date; tray.items = []; tray.title = ''; tray.start = ''; saveTray(); PM.at = 0;
-    await renderParts();
-    $('#t-msg').innerHTML = `<div class="ok">✅ ${md(d)} の日誌に入れました <button class="lnk" data-act="openDay" data-d="${d}">1日のページで見る ›</button></div>`;
-  } catch { msg.innerHTML = '<div class="err">入れられませんでした（電波を確認して、もう一度押してください）</div>'; }
-}
-
-/* ---------- 日誌・My schedule（今の画面をそのまま中に開く） ---------- */
-function openFrame(id, src, keep) {
-  const f = $('#' + id);
-  if (!f.firstChild || (!keep && f.dataset.src !== src)) { f.innerHTML = `<iframe src="${src}" title="${id === 'f-journal' ? '柔道日誌' : 'My schedule'}"></iframe>`; f.dataset.src = src; }
-  f.hidden = false;
-}
-
 /* ---------- タブ ---------- */
+const TABS = ['today', 'make', 'ath', 'look'];
 function setTab(t) {
   UI.tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.tab === t)));
-  for (const p of ['today', 'cal', 'parts', 'players', 'search']) $('#p-' + p).hidden = p !== t;
-  $('#f-journal').hidden = t !== 'journal'; $('#f-ms').hidden = true;
-  if (t === 'today') renderDay();
-  if (t === 'cal') renderCal();
-  if (t === 'parts') renderParts();
-  if (t === 'players') renderLoad();
-  if (t === 'search') { renderSearch(); }
-  if (t === 'journal') openFrame('f-journal', '../journal/?date=' + UI.day, true);
+  for (const p of TABS) $('#p-' + p).hidden = p !== t;
+  if (t === 'today') renderToday();
+  if (t === 'make') renderMake();
+  if (t === 'ath') renderAth();
+  if (t === 'look') renderLook();
   scrollTo(0, 0);
 }
 document.addEventListener('click', (e) => {
   const tb = e.target.closest('#tabs button'); if (tb) return setTab(tb.dataset.tab);
   const a = e.target.closest('[data-act]'); if (!a) return;
-  const act = a.dataset.act;
-  if (act === 'prev') { UI.day = addDays(UI.day, -1); renderDay(); }
-  if (act === 'next') { UI.day = addDays(UI.day, 1); renderDay(); }
-  if (act === 'goToday') { UI.day = today(); renderDay(); }
+  const act = a.dataset.act, i = +a.dataset.i;
+  if (act === 'tab') setTab(a.dataset.t);
+  if (act === 'prev') { UI.day = addDays(UI.day, -1); renderToday(); }
+  if (act === 'next') { UI.day = addDays(UI.day, 1); renderToday(); }
+  if (act === 'goToday') { UI.day = today(); renderToday(); }
   if (act === 'openDay') { UI.day = a.dataset.d; setTab('today'); }
-  if (act === 'mprev' || act === 'mnext') { const [y, m] = UI.month.split('-').map(Number); UI.month = ymd(new Date(y, m - 1 + (act === 'mprev' ? -1 : 1), 1)).slice(0, 7); renderCal(); }
-  if (act === 'quick') runSearch(a.dataset.q);
-  if (act === 'openJournal') { openFrame('f-journal', '../journal/?date=' + UI.day, false); setTab('journal'); }
-  if (act === 'openMs') { openFrame('f-ms', '../', true); $('#f-ms').hidden = false; ensureMsBar(); }
-  // 🗺 年間の地図
-  if (act === 'openYear') { UI.calMode = 'year'; UI.year = +UI.day.slice(0, 4); setTab('cal'); }
-  if (act === 'calMode') { UI.calMode = a.dataset.m; renderCal(); }
-  if (act === 'yprev' || act === 'ynext') { UI.year += act === 'yprev' ? -1 : 1; renderYear(); }
-  if (act === 'brush') { UI.brush = a.dataset.b; renderYear(); }
-  // 📈 きつさの目安
-  if (act === 'ratioSave') { const v = Math.round((+$('#ratioIn').value || 1.5) * 10) / 10; JS.d.ratio = Math.min(3, Math.max(1.1, v)); saveSet(); renderLoad(); toast(`⚠ の目安を ×${JS.d.ratio} にしました`); }
-  // 🧩 部品箱
-  if (act === 'psort') { UI.psort = a.dataset.s; renderParts(); }
-  if (act === 'pAdd') { const p = JS.d.parts[+a.dataset.i]; if (!p) return; tray.items.push({ name: p.name, minutes: p.minutes || 0 }); saveTray(); renderParts(); toast(`＋ ${p.name}（${tray.items.length}こめ）`); }
-  if (act === 'pEdit') { e.stopPropagation(); pEdit = +a.dataset.i; renderParts().then(() => $('#pe-name')?.focus()); }
-  if (act === 'pCancel') { pEdit = null; renderParts(); }
-  if (act === 'pSave') { const p = JS.d.parts[+a.dataset.i], n = $('#pe-name').value.trim(); if (p && n) { p.name = n.slice(0, 60); p.minutes = Math.max(0, Math.min(300, +$('#pe-min').value || 0)); saveSet(); } pEdit = null; renderParts(); }
-  if (act === 'pDel') { const p = JS.d.parts[+a.dataset.i]; if (p && confirm(`「${p.name}」を部品箱から消しますか？（日誌のメニューは消えません）`)) { JS.d.parts.splice(+a.dataset.i, 1); saveSet(); } pEdit = null; renderParts(); }
-  if (act === 'pCand') { const o = itemIndex(PM.menus || []).find((x) => x.k === a.dataset.k); if (o) { JS.d.parts.push({ name: o.name, minutes: o.minutes }); saveSet(); renderParts(); toast('＋ 部品に足しました：' + o.name); } }
-  if (act === 'tUp' || act === 'tDown') { const i = +a.dataset.i, j = i + (act === 'tUp' ? -1 : 1); if (j >= 0 && j < tray.items.length) { [tray.items[i], tray.items[j]] = [tray.items[j], tray.items[i]]; saveTray(); renderParts(); } }
-  if (act === 'tDel') { tray.items.splice(+a.dataset.i, 1); saveTray(); renderParts(); }
-  if (act === 'tClear') { tray.items = []; saveTray(); renderParts(); }
+  if (act === 'openYear') { UI.look = 'year'; UI.year = +UI.day.slice(0, 4); setTab('look'); }
+  // きょうのメニュー
+  if (act === 'mDel') { const m = DAY.menus.find((x) => x.id === a.dataset.m), nm = m && m.items[i] ? itemName(m.items[i]) : ''; menuOp(a.dataset.m, (x) => { const k = x.items.findIndex((it) => itemName(it) === nm); if (k >= 0) x.items.splice(k, 1); }, `「${nm}」を外しました`); }
+  if (act === 'mAdd') { const n = a.dataset.n; menuOp(a.dataset.m, (x) => x.items.push({ name: n, note: '' })).then(() => toast('＋ ' + n)); }
+  if (act === 'mNew') newMenu([]);
+  if (act === 'mNewSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (t) newMenu(clone(t.items).map((it) => ({ name: it.name, note: it.note || '' })), t.id); }
+  // 練習を作る
+  if (act === 'psort') { UI.psort = a.dataset.s; renderMake(); }
+  if (act === 'tSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (!t) return; for (const it of t.items || []) if (String(it.name || '').trim()) tray.items.push({ name: it.name }); if (!tray.title) tray.title = t.name; saveTray(); renderMake(); toast(`📦 ${t.name}（${(t.items || []).length}つ）`); }
+  if (act === 'pAdd') { const p = PZ.row?.items[i]; if (!p) return; tray.items.push({ name: joinAmt(p.name, p.note) }); saveTray(); renderMake(); toast(`＋ ${p.name}（${tray.items.length}こめ）`); }
+  if (act === 'pEdit') { e.stopPropagation(); pEdit = i; renderMake().then(() => $('#pe-name')?.focus()); }
+  if (act === 'pCancel') { pEdit = null; renderMake(); }
+  if (act === 'pSave') { const old = PZ.row?.items[i], n = $('#pe-name').value.trim(), note = $('#pe-note').value.trim(); pEdit = null;
+    if (old && n) pieceOp((items) => { const k = items.findIndex((p) => p.name === old.name); if (k >= 0) items[k] = { name: n.slice(0, 120), note: note.slice(0, 40) }; }).then(() => renderMake()); else renderMake(); }
+  if (act === 'pDel') { const old = PZ.row?.items[i]; pEdit = null;
+    if (old && confirm(`「${old.name}」をピースから消しますか？（日誌のメニューは消えません）`)) pieceOp((items) => { const k = items.findIndex((p) => p.name === old.name); if (k >= 0) items.splice(k, 1); }).then(() => renderMake()); else renderMake(); }
+  if (act === 'tUp' || act === 'tDown') { const j = i + (act === 'tUp' ? -1 : 1); if (j >= 0 && j < tray.items.length) { [tray.items[i], tray.items[j]] = [tray.items[j], tray.items[i]]; saveTray(); renderMake(); } }
+  if (act === 'tDel') { tray.items.splice(i, 1); saveTray(); renderMake(); }
+  if (act === 'tClear') { const before = tray.items.slice(); tray.items = []; saveTray(); renderMake(); undoBar('ぜんぶ外しました', () => { tray.items = before; saveTray(); renderMake(); }); }
   if (act === 'tNew') trayToJournal(null);
   if (act === 'tAppend') trayToJournal(a.dataset.id);
+  // 選手
+  if (act === 'names') { UI.names = !UI.names; renderAth(); }
+  if (act === 'rqOpen') { RQ[a.dataset.id] = { open: true, text: '' }; renderAth().then(() => $(`[data-rq="${a.dataset.id}"]`)?.focus()); }
+  if (act === 'rqClose') { delete RQ[a.dataset.id]; renderAth(); }
+  if (act === 'rqCheck') { const st = RQ[a.dataset.id] || {}; if (!String(st.text || '').trim()) { toast('返事を書いてください'); return; } document.activeElement?.blur?.(); RQ[a.dataset.id] = { ...st, confirm: true }; renderAth(); }
+  if (act === 'rqBack') { RQ[a.dataset.id] = { ...RQ[a.dataset.id], confirm: false }; renderAth(); }
+  if (act === 'rqSend') { a.disabled = true; a.textContent = '送っています…'; rqSend(a.dataset.id, false); }
+  if (act === 'rqSeen') { if (confirm('この記録を「見たよ」にします（返事の文はなし。選手の画面に「見たよ」が出ます）')) rqSend(a.dataset.id, true); }
+  if (act === 'ratioSave') { const v = Math.round((+$('#ratioIn').value || 1.5) * 10) / 10; JS.d.ratio = Math.min(3, Math.max(1.1, v)); saveSet(); LOAD = null; renderAth(); toast(`⚠ の目安を ×${JS.d.ratio} にしました`); }
+  // ふりかえる
+  if (act === 'look') { UI.look = a.dataset.l; renderLook(); }
+  if (act === 'mprev' || act === 'mnext') { const [y, m] = UI.month.split('-').map(Number); UI.month = ymd(new Date(y, m - 1 + (act === 'mprev' ? -1 : 1), 1)).slice(0, 7); renderCal(); }
+  if (act === 'quick') runSearch(a.dataset.q);
+  if (act === 'yprev' || act === 'ynext') { UI.year += act === 'yprev' ? -1 : 1; renderYear(); }
+  if (act === 'brush') { UI.brush = a.dataset.b; renderYear(); }
 });
-// 年間の地図：見るだけのときに週を押す → その週の1日のページ
+// 年間の地図：見るだけのときに週を押す → その週の「きょう」
 document.addEventListener('click', (e) => {
   const w = e.target.closest('#ymap .wk'); if (!w || UI.brush) return;
   UI.day = w.dataset.w; setTab('today');
 });
-function ensureMsBar() {
-  const f = $('#f-ms'); if (f.querySelector('.frame-bar')) return;
-  f.insertAdjacentHTML('afterbegin', '<div class="frame-bar"><button data-close-ms>✕ 1日のページにもどる</button></div>');
-  f.querySelector('[data-close-ms]').addEventListener('click', () => { f.hidden = true; if (UI.tab === 'today') { MS.at = 0; renderDay(); } });
-}
-// 左右のスワイプで前後の日（1日のページ）
+// 左右のスワイプで前後の日（きょう）。メニューの入力の上では動かさない
 let sx = null, sy = null;
-$('#p-today').addEventListener('touchstart', (e) => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+$('#p-today').addEventListener('touchstart', (e) => { if (e.touches.length === 1 && !e.target.closest('input,textarea')) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
 $('#p-today').addEventListener('touchend', (e) => {
   if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { UI.day = addDays(UI.day, dx < 0 ? 1 : -1); renderDay(); }
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { UI.day = addDays(UI.day, dx < 0 ? 1 : -1); renderToday(); }
 }, { passive: true });
 document.addEventListener('keydown', (e) => {
   if (UI.tab !== 'today' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
-  if (e.key === 'ArrowLeft') { UI.day = addDays(UI.day, -1); renderDay(); }
-  if (e.key === 'ArrowRight') { UI.day = addDays(UI.day, 1); renderDay(); }
+  if (e.key === 'ArrowLeft') { UI.day = addDays(UI.day, -1); renderToday(); }
+  if (e.key === 'ArrowRight') { UI.day = addDays(UI.day, 1); renderToday(); }
 });
-// もどってきた時は読み直す
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { MS.at = 0; PEND = null; if (UI.tab === 'today') renderDay(); if (UI.tab === 'cal') renderCal(); } });
+// もどってきた時は読み直す（書いている途中は読み直さない）
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+  MS.at = 0; PEND = null; LOAD = null; PZ.at = 0;
+  if (UI.tab === 'today') renderToday(); if (UI.tab === 'ath' && !Object.keys(RQ).length) renderAth(); if (UI.tab === 'look' && UI.look === 'cal') renderCal();
+});
 
-// ?date=YYYY-MM-DD で、その日を開く（あとで本部・通知からも開けるように）
+// ?date=YYYY-MM-DD・?tab= で開く。前の入口のタブの名前（cal・search・parts・players・journal）も、新しい4つへ
 { const q = new URLSearchParams(location.search), d = q.get('date'), t = q.get('tab');
   if (/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { UI.day = d; UI.month = d.slice(0, 7); }
-  if (q.get('cal') === 'year') UI.calMode = 'year';
-  JR.ready().then(() => setTab(['today', 'cal', 'journal', 'parts', 'players', 'search'].includes(t) ? t : 'today')); }
+  const OLD = { cal: 'look', search: 'look', parts: 'make', players: 'ath', journal: 'today' };
+  if (t === 'search') UI.look = 'search';
+  if (q.get('cal') === 'year') UI.look = 'year';
+  JR.ready().then(() => setTab(TABS.includes(t) ? t : OLD[t] || 'today')); }
 </script>
 </body>
 </html>
