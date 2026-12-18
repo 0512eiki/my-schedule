@@ -48,6 +48,7 @@ export function cleanMenu(id, b, cur) {
     start_time: hm(b.start_time), end_time: hm(b.end_time), items: cleanItems(b.items),
     from_kind: FROM_KINDS.includes(b.from_kind) ? b.from_kind : '', from_id: clip(b.from_id, 80),
     class_id: isCid(b.class_id) ? b.class_id : '',   // 10/28 追加④：どのクラスのメニューか（jr_classes.id。なければ空）
+    en: cleanEn(b.en),                                 // 12/19：直した英語（🇺🇸 英語で送る）。なければ null
     created_at: (cur && cur.created_at) || isoOr(b.created_at, isoNow()), updated_at: isoNow() };
 }
 
@@ -140,8 +141,14 @@ export const arcListRow = (a) => ({ notion_id: a.notion_id, date: a.date || null
 // 写真の印を取った文（メニューを今日に写す・さがすとき）
 export const arcPlain = (t) => String(t || '').replace(/^\s*\[\[写真:[^\]]*\]\]\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 
+// 12/19 🇺🇸 英語で送る：直した英語をメニュー・セットに残す（次に開いたときも出す）。sig＝英語にしたときの日本語（変わったら「日本語が変わっています」）
+export function cleanEn(e) {
+  if (!e || typeof e !== 'object' || !Array.isArray(e.items)) return null;
+  return { title: clip(e.title, 200), intro: clip(e.intro, 400), sig: clip(e.sig, 20000), at: isoOr(e.at, isoNow()),
+    items: e.items.slice(0, 60).map((it) => ({ name: clip(it && it.name, 300), note: clip(it && it.note, 800) })) };
+}
 export function cleanTemplate(id, b, cur) {
-  return { id, name: clip(b.name, 60).trim() || '名前のない型', items: cleanItems(b.items), sort: Math.round(Number(b.sort) || 0),
+  return { id, name: clip(b.name, 60).trim() || '名前のない型', items: cleanItems(b.items), sort: Math.round(Number(b.sort) || 0), en: cleanEn(b.en),
     created_at: (cur && cur.created_at) || isoOr(b.created_at, isoNow()), updated_at: isoNow() };
 }
 // 振り返りの status：memo（打っただけ）→ heard（声・文字を文で区切った）→ summarized（本部の秘書がまとめた）→ ok（本人が「これでOK」）
@@ -282,7 +289,7 @@ export function daySummary({ pages = [], menus = [], reflections = [], reviews =
    ・自分が変えていない所は、相手の直しを取る。相手が変えていない所は、自分の直しを残す
    ・項目：数が同じなら1つずつ（名前・メモごと）に同じ決まり。数がちがって両方とも直していたら、自分の項目を残す（相手の直しは次の読み直しで上書きしない）
    ・サーバーは保存のたびに自分で時刻をつけるので、時刻ではなく中身で比べる */
-export const MENU_SYNC = ['title', 'start_time', 'end_time', 'items', 'class_id', 'from_kind', 'from_id'];
+export const MENU_SYNC = ['title', 'start_time', 'end_time', 'items', 'class_id', 'from_kind', 'from_id', 'en'];
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 export const menuKey = (m) => JSON.stringify(MENU_SYNC.map((f) => (m ? m[f] ?? null : null)));
 export function mergeMenu(base, mine, theirs) {
