@@ -294,6 +294,35 @@ body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cu
 .tpl-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .tpl-chip{border:1px solid var(--line2);background:rgba(255,255,255,.78);border-radius:999px;min-height:40px;padding:6px 14px;font-size:14px;text-align:left}
 .tpl-chip small{color:var(--faint);font-size:11px;margin-left:4px}
+/* 📅 別の日へ移す・📦 セットの名前（12/19） */
+.mv-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 4px 12px}
+.mv-row small{font-size:12px;color:var(--dim)}
+.rv.mv,.rv.sn{width:min(560px,100%);background:rgba(255,255,255,.97)}
+.rv.mv .rv-head .ib,.rv.sn .rv-head .ib{margin-left:auto}
+.mv-from{font-size:14px;color:var(--dim);margin-bottom:10px}
+.mv-quick{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
+.mv-quick .btn{flex:1;min-width:140px;font-size:13px}
+.mv-h{font-size:12px;color:var(--dim);margin:6px 0 4px;font-weight:700}
+.mv-ck{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:6px 0;border-radius:12px;background:rgba(255,255,255,.75);border:1px solid var(--line);font-size:15px}
+.mv-ck input{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+.mv-ck span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.mv-ck small{font-size:12px;color:var(--dim)}
+.mv-none{font-size:13px;color:var(--dim);padding:8px 4px}
+.mv-big{font-size:24px;font-weight:900;text-align:center;padding:10px 0 4px;font-family:var(--mincho)}
+.mv-big span{color:var(--acc);margin:0 6px}
+.mv-big small{display:block;font-size:13px;color:var(--dim);font-weight:700;font-family:inherit}
+.mv-list{margin:6px 0 8px;padding-left:20px;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.mv-note{font-size:13px;color:var(--dim);background:rgba(53,82,212,.07);border-radius:10px;padding:8px 10px;margin:6px 0}
+.mv-warn{background:rgba(184,110,0,.1);border:1px solid rgba(184,110,0,.35);border-radius:12px;padding:10px 12px;margin:10px 0 8px;font-size:14px}
+.mv-warn b{color:var(--warn)}
+.mv-warn small{font-size:12.5px;color:var(--dim)}
+.mv-opts{display:flex;flex-direction:column;gap:8px}
+.mv-opts .btn{white-space:normal;display:flex;flex-direction:column;align-items:center;height:auto;padding:10px 12px;font-size:15px}
+.mv-opts .btn small{font-size:12px;font-weight:600;opacity:.8}
+.sn-warn{font-size:12.5px;color:var(--warn);min-height:0;margin:-2px 0 6px}
+.sn-warn:empty{display:none}
+.sn-help{font-size:12px;color:var(--dim);margin:8px 2px 0}
+.btn:disabled{opacity:.45}
 /* 📦 セット・🧩 ピース（12/10 本人：見本 C×X） */
 .pz-box{margin:8px 0 4px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.45);border:1px solid var(--line)}
 .pz-h{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;font-size:14px}

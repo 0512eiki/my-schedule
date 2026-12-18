@@ -64,6 +64,7 @@ async function loadDay(d) {
   Day.menus = menus; carry = co || { from_date: null, items: [] };
   menuBase.clear(); for (const m of menus) menuBase.set(m.id, clone(m));
   renderMenus(); notify('date');
+  snRestore();
 }
 async function loadTemplates() {
   Day.templates = await Outbox.list('templates', 'api/templates');
@@ -454,7 +455,8 @@ function renderMenus() {
       ${Day.menus.length ? '' : '<div class="tpl-chips"><button class="tpl-chip" data-act="new-from-ink">✍️ 手書きからメニューにする</button></div>'}
       <div class="mn-help"><button class="lnk" data-act="ask">💡 困った時は秘書に聞く</button><span id="askMsg" hidden>本部の秘書に聞いてください（本番で本部とつなぎます）</span></div>
     </section>`;
-  vMenu.innerHTML = co + cards + create;
+  const mv = Day.menus.length ? `<div class="mv-row"><button class="btn sub" data-act="move-day">📅 別の日へ移す</button><small>ちがう日に書いてしまったとき</small></div>` : '';
+  vMenu.innerHTML = co + cards + mv + create;
   Day.menus.forEach((m) => { if (Outbox.pending('menus', m.id)) setSt('menus', m.id, '📴 端末に保存（つながったら送ります）', 'wait'); });
 }
 // 型のボタン（1回押すだけで入る）。new = 新しいメニューを作る／fill = 空のメニューに入れる
@@ -494,6 +496,7 @@ vMenu.addEventListener('click', (e) => {
   if (act === 'new-blank') { const nm = withNextClass(newMenu(Day.date)); addMenu(nm); setTimeout(() => vMenu.querySelector(`[data-menu="${nm.id}"] .nm`)?.focus(), 30); return; }
   if (act === 'new-tpl') { const t = Day.templates.find((x) => x.id === b.dataset.t); if (t) addMenu(withNextClass(newMenu(Day.date, { items: t.items, from_kind: 'template', from_id: t.id }))); return; }
   if (act === 'new-from-ink') return fromInk(null, b);
+  if (act === 'move-day') return openMove();
   if (!m) return;
   if (act === 'from-ink') return fromInk(m, b);
   if (act === 'cls-more') { others.add(m.id); document.activeElement?.blur?.(); renderMenus(); return; }
@@ -520,7 +523,7 @@ vMenu.addEventListener('click', (e) => {
   }
   if (act === 'fix-time') { fixing.add(m.id); document.activeElement?.blur?.(); renderMenus(); setTimeout(() => vMenu.querySelector(`[data-menu="${m.id}"] [data-k=start_time]`)?.focus(), 30); return; }
   if (act === 'fill-tpl') { const t = Day.templates.find((x) => x.id === b.dataset.t); if (!t) return; m.items = clone(t.items); m.from_kind = 'template'; m.from_id = t.id; }
-  else if (act === 'to-tpl') { return saveAsTemplate(m); }
+  else if (act === 'to-tpl') { return openSetName(m); }
   else if (act === 'del-menu') {
     if (!sure(b, '本当に消す？（もう一度押す）')) return;
     Day.menus = Day.menus.filter((x) => x !== m); clearTimeout(timers.get('menus/' + m.id)?.[0]); timers.delete('menus/' + m.id);
@@ -584,11 +587,11 @@ const undoBar = document.createElement('div');
 undoBar.className = 'undo-bar'; undoBar.hidden = true; undoBar.innerHTML = '<span></span><button class="lnk" type="button">戻す</button>';
 document.body.appendChild(undoBar);
 let undoFn = null, undoT = 0;
-function bar(msg, undo) {
+function bar(msg, undo, ms) {
   undoBar.querySelector('span').textContent = msg;
   undoBar.querySelector('button').hidden = !undo; undoFn = undo || null;
   undoBar.hidden = false; clearTimeout(undoT);
-  undoT = setTimeout(() => { undoBar.hidden = true; undoFn = null; }, undo ? 6000 : 5000);
+  undoT = setTimeout(() => { undoBar.hidden = true; undoFn = null; }, ms || (undo ? 6000 : 5000));
 }
 undoBar.querySelector('button').addEventListener('click', () => { const f = undoFn; undoFn = null; undoBar.hidden = true; clearTimeout(undoT); if (f) { f(); toast('戻しました'); } });
 
@@ -887,15 +890,6 @@ function openTemplate(t) {
   if (Outbox.pending('templates', t.id)) setSt('templates', t.id, '📴 端末に保存（つながったら送ります）', 'wait');
 }
 function closeOv() { flushAll(); tov.hidden = true; tov.innerHTML = ''; TP = null; document.body.classList.remove('rv-open'); }
-function saveAsTemplate(m) {
-  const now = isoNow();
-  const t = { id: tplId(), name: (m.title && m.title !== '練習' ? m.title : `${dlabel(m.date)}のメニュー`).slice(0, 60), items: clone(m.items).map((it) => ({ ...it })),
-    sort: Day.templates.length, created_at: now, updated_at: now };
-  Day.templates.push(t); renderTplList(); saveLater('templates', t, 0);
-  openTemplate(t);
-  setTimeout(() => { const i = tov.querySelector('[data-k=name]'); if (i) { i.focus(); i.select(); } }, 30);
-  toast('セットとして保存しました。名前を変えられます');
-}
 tov.addEventListener('input', (e) => {
   if (!TP || TP.kind !== 'tpl') return;
   const t = TP.row, el = e.target;
@@ -908,6 +902,8 @@ tov.addEventListener('input', (e) => {
 tov.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b || !TP) return;
   const act = b.dataset.act;
+  if (TP.kind === 'setname') return snAct(act, b);
+  if (TP.kind === 'move') return mvAct(act, b);
   if (act === 'close') return closeOv();
   if (TP.kind === 'arc') return arcAct(act);
   const t = TP.row;
@@ -939,6 +935,203 @@ $('tplNew').addEventListener('click', () => {
   Day.templates.push(t); renderTplList(); saveLater('templates', t, 0); openTemplate(t);
   setTimeout(() => { const i = tov.querySelector('[data-k=name]'); if (i) { i.focus(); i.select(); } }, 30);
 });
+
+/* =========================================================
+   📦 セットとして保存：先に名前を入れる（12/19 本人「セットとして保存するときは名前をつけて保存できるようにしたい」）
+   ・前は押すとすぐ自動の名前（題か「◯/◯のメニュー」）で保存して、型の窓を開くだけだった
+   ・いまは名前の欄を出す（自動の名前を初めから入れておく・直せる）→「この名前で保存」で保存。保存したあと「戻す」あり
+   ・書きかけは打つたびに端末に残す（jr:draft:setname）。アプリが閉じても、その日を開き直すと続きから。
+     名前を変えたまま「やめる」は2回押し（書きかけを捨てる）
+   ・あとから名前を変える：左の「📦 いつものセット」→ そのセット（または長押し → ✏️ 中身を直す）の「セットの名前」
+   ========================================================= */
+const SN_KEY = 'jr:draft:setname';
+const snAuto = (m) => (m.title && m.title !== '練習' ? m.title : `${dlabel(m.date)}のメニュー`).slice(0, 60);
+const snDraft = () => { try { return JSON.parse(localStorage.getItem(SN_KEY) || 'null'); } catch { return null; } };
+const snKeep = (d) => { try { if (d) localStorage.setItem(SN_KEY, JSON.stringify(d)); else localStorage.removeItem(SN_KEY); } catch {} };
+function openSetName(m, restored) {
+  flushAll();
+  const dr = snDraft(), auto = snAuto(m);
+  const name = restored || (dr && dr.menu_id === m.id ? dr.name : auto);
+  TP = { kind: 'setname', row: m, auto };
+  snKeep({ menu_id: m.id, date: m.date, name, at: Date.now() });
+  tov.hidden = false; document.body.classList.add('rv-open');
+  const names = m.items.map((it) => String(it.name || '').trim()).filter(Boolean);
+  tov.innerHTML = `<div class="rv glass sn">
+    <div class="rv-head"><b>📦 セットとして保存</b><button class="ib" data-act="close" title="やめる">✕</button></div>
+    <div class="rv-body">
+      <label class="tp-name">セットの名前<input data-sn="name" value="${esc(name)}" placeholder="例：いつもの火曜・U12 の基本" maxlength="60" enterkeyhint="done"></label>
+      <div class="sn-warn" aria-live="polite"></div>
+      <div class="mn-sub"><span class="mn-count">${count(m.items)}</span><span>${esc(names.slice(0, 4).join('・'))}${names.length > 4 ? ' …' : ''}</span></div>
+      <p class="sn-help">名前はあとからでも変えられます（左の「📦 いつものセット」→ そのセットを押す）</p>
+    </div>
+    <div class="rv-foot"><button class="btn sub" data-act="close">やめる</button><button class="btn" data-act="sn-save">💾 この名前で保存</button></div></div>`;
+  snCheck();
+  setTimeout(() => { const i = tov.querySelector('[data-sn=name]'); if (i) { i.focus(); if (!restored) i.select(); } }, 30);
+}
+function snCheck() {
+  const i = tov.querySelector('[data-sn=name]'), w = tov.querySelector('.sn-warn'), sv = tov.querySelector('[data-act=sn-save]'); if (!i) return;
+  const v = i.value.trim();
+  sv.disabled = !v;
+  w.textContent = !v ? '名前を入れてください' : setList().some((t) => String(t.name).trim() === v) ? '同じ名前のセットがもうあります（このまま保存すると2つになります）' : '';
+}
+// その日を開いたとき、書きかけの名前が残っていれば続きから出す
+function snRestore() {
+  const dr = snDraft(); if (!dr || (TP && !tov.hidden)) return;
+  if (Date.now() - (dr.at || 0) > 7 * 864e5) return snKeep(null);   // 1週間より前の書きかけは捨てる
+  const m = Day.menus.find((x) => x.id === dr.menu_id);
+  if (m) { show('menu'); openSetName(m, dr.name); }   // 後ろはメニューの画面（保存したあと、そのメニューが見えるように）
+}
+function snAct(act, b) {
+  const m = TP.row, i = tov.querySelector('[data-sn=name]'), v = i ? i.value.trim() : '';
+  if (act === 'close') {
+    if (v && v !== TP.auto && !sure(b, '書きかけを捨てる？（もう一度押す）')) return;
+    snKeep(null); closeOv(); return;
+  }
+  if (act !== 'sn-save' || !v) return;
+  const now = isoNow();
+  const t = { id: tplId(), name: v.slice(0, 60), items: clone(m.items).map((it) => ({ ...it })), sort: Day.templates.length, created_at: now, updated_at: now };
+  Day.templates.push(t); renderTplList(); saveLater('templates', t, 0);
+  snKeep(null); closeOv(); renderMenus();
+  bar(`「${t.name}」をセットとして保存しました`, () => {
+    Day.templates = Day.templates.filter((x) => x !== t); clearTimeout(timers.get('templates/' + t.id)?.[0]); timers.delete('templates/' + t.id);
+    Outbox.del('templates', t.id); renderTplList(); renderMenus();
+  }, 8000);
+}
+tov.addEventListener('input', (e) => {
+  if (!TP || TP.kind !== 'setname' || e.target.dataset.sn !== 'name') return;
+  snKeep({ menu_id: TP.row.id, date: TP.row.date, name: e.target.value, at: Date.now() }); snCheck();
+});
+tov.addEventListener('keydown', (e) => {
+  if (TP && TP.kind === 'setname' && e.key === 'Enter' && !e.isComposing && e.target.dataset.sn === 'name') { e.preventDefault(); tov.querySelector('[data-act=sn-save]')?.click(); }
+});
+
+/* =========================================================
+   📅 別の日へ移す（12/19 本人「メニューを違う日に書いてしまった。正しい日に直したい」）
+   ・その日のメニューの下の「📅 別の日へ移す」→ 日を選ぶ・何を移すか選ぶ（メニュー1つずつ・練習のあと）→「◯/◯ → ◯/◯ に移します」で確かめる
+   ・移す先に中身があるとき（項目のあるメニュー・練習のあと）は上書きしない：
+       つなげる＝両方残す（同じ種類の練習のあとは、1つの文につなげる）／入れかえる＝先の日の分を元の日へ／やめる
+   ・移す先の「予定から入った空のメニュー」（項目なし）は中身とみなさず、そこへ項目を入れる（同じ練習が2つ並ばないように）
+   ・移したら移した先の日を開く。下の「戻す」（20秒）で全部まとめて元どおり。柔道アプリの中なら ↶ でも戻せる
+   ・予定から入ったメニュー（from_kind='calendar'）を移すときは from_kind='' にする（本部の予定合わせが題・時刻を戻さないように。id はそのまま＝元の日に作り直されない）
+   ・手書きのページ・文字のメモは移さない（その日のまま）
+   ========================================================= */
+const hasItems = (m) => (m.items || []).some((it) => String(it.name || '').trim() || String(it.note || '').trim());
+const reflText = (r) => String(r.said || '').trim() || (r.points || []).some((p) => String(p.text || '').trim());
+const md = (d) => { const x = parseD(d); return `${x.getMonth() + 1}/${x.getDate()}`; };
+const ABOUT = { class: '🧒 生徒・メニュー', self: '🥋 自分の稽古' };
+let MV = null;
+async function openMove() {
+  flushAll();
+  const src = Day.date;
+  const refl = (await Outbox.list('reflections', 'api/reflections?date=' + src, (b) => b.date === src)).filter(reflText);
+  MV = { src, to: '', menus: new Set(Day.menus.map((m) => m.id)), refl: refl.length > 0, srcRefl: refl, step: 'pick', dst: null };
+  TP = { kind: 'move' };
+  tov.hidden = false; document.body.classList.add('rv-open');
+  mvRender();
+}
+const addDays = (d, n) => { const x = parseD(d); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const mvOk = () => /^\d{4}-\d{2}-\d{2}$/.test(MV.to) && MV.to !== MV.src && (MV.menus.size || MV.refl);
+function mvRender() {
+  const s = MV, head = `<div class="rv-head"><b>📅 別の日へ移す</b><button class="ib" data-act="close" title="やめる">✕</button></div>`;
+  if (s.step === 'pick') {
+    const ms = Day.menus.map((m) => `<label class="mv-ck"><input type="checkbox" data-mv="menu" value="${m.id}"${s.menus.has(m.id) ? ' checked' : ''}><span>📋 ${esc(m.title || '練習')}<small>${m.start_time ? esc(m.start_time) + '・' : ''}${count(m.items)}</small></span></label>`).join('');
+    const rf = s.srcRefl.length ? `<label class="mv-ck"><input type="checkbox" data-mv="refl"${s.refl ? ' checked' : ''}><span>💬 練習のあと（振り返り）も一緒に<small>${s.srcRefl.map((r) => ABOUT[r.about] || '').join('・')}</small></span></label>`
+      : '<div class="mv-none">💬 練習のあと（振り返り）は、この日にはまだありません</div>';
+    tov.innerHTML = `<div class="rv glass mv">${head}<div class="rv-body">
+      <div class="mv-from">いまの日：<b>${ylabel(s.src)}</b></div>
+      <label class="tp-name">移す先の日<input type="date" data-mv="to" value="${esc(s.to)}"></label>
+      <div class="mv-quick"><button class="btn sub" data-act="mv-day" data-n="-1">← 前の日 ${dlabel(addDays(s.src, -1))}</button><button class="btn sub" data-act="mv-day" data-n="1">次の日 ${dlabel(addDays(s.src, 1))} →</button></div>
+      <div class="mv-h">何を移す？</div>${ms}${rf}
+      <p class="sn-help">手書きのページ・文字のメモは移しません（この日のまま）</p>
+      </div><div class="rv-foot"><button class="btn sub" data-act="close">やめる</button><button class="btn" data-act="mv-next"${mvOk() ? '' : ' disabled'}>次へ（確かめる）</button></div></div>`;
+    return;
+  }
+  const d = s.dst, moving = Day.menus.filter((m) => s.menus.has(m.id));
+  const what = [...moving.map((m) => `📋 ${esc(m.title || '練習')}（${count(m.items)}）`), ...(s.refl ? s.srcRefl.map((r) => `💬 練習のあと：${ABOUT[r.about] || ''}`) : [])];
+  const fill = s.menus.size ? d.empty.slice(0, moving.length) : [];
+  const busy = (s.menus.size ? d.full.length : 0) + (s.refl ? d.refl.length : 0);
+  const there = [...(s.menus.size ? d.full.map((m) => `📋 ${esc(m.title || '練習')}（${count(m.items)}）`) : []), ...(s.refl ? d.refl.map((r) => `💬 練習のあと：${ABOUT[r.about] || ''}`) : [])];
+  tov.innerHTML = `<div class="rv glass mv">${head}<div class="rv-body">
+    <div class="mv-big">${dlabel(s.src)} <span>→</span> ${dlabel(s.to)}<small>に移します</small></div>
+    <ul class="mv-list">${what.map((t) => `<li>${t}</li>`).join('')}</ul>
+    ${fill.length ? `<div class="mv-note">📅 ${dlabel(s.to)} の予定から入った空のメニュー「${fill.map((m) => esc(m.title || '練習')).join('」「')}」に入れます</div>` : ''}
+    ${busy ? `<div class="mv-warn"><b>⚠ ${dlabel(s.to)} にはもう書いてあります</b><ul class="mv-list">${there.map((t) => `<li>${t}</li>`).join('')}</ul>
+      <small>どちらも消しません。どうしますか？</small></div>
+      <div class="mv-opts">
+        <button class="btn" data-act="mv-go" data-mode="join">つなげる<small>両方を ${dlabel(s.to)} に残す</small></button>
+        <button class="btn sub" data-act="mv-go" data-mode="swap">入れかえる<small>${md(s.to)} の分は ${md(s.src)} へ</small></button>
+        <button class="btn sub" data-act="close">やめる<small>何も動かさない</small></button></div>` : ''}
+    </div><div class="rv-foot"><button class="btn sub" data-act="mv-back">← 戻る</button>${busy ? '' : '<button class="btn" data-act="mv-go" data-mode="join">移す</button>'}</div></div>`;
+}
+tov.addEventListener('change', (e) => {
+  if (!TP || TP.kind !== 'move' || !MV) return;
+  const el = e.target, k = el.dataset.mv;
+  if (k === 'to') MV.to = el.value || '';
+  else if (k === 'menu') { if (el.checked) MV.menus.add(el.value); else MV.menus.delete(el.value); }
+  else if (k === 'refl') MV.refl = el.checked;
+  else return;
+  const nx = tov.querySelector('[data-act=mv-next]'); if (nx) nx.disabled = !mvOk();
+});
+let mvBusy = false;
+async function mvAct(act, b) {
+  if (act === 'close') { MV = null; closeOv(); return; }
+  if (act === 'mv-day') { MV.to = addDays(MV.src, +b.dataset.n); mvRender(); return; }
+  if (act === 'mv-back') { MV.step = 'pick'; mvRender(); return; }
+  if (act === 'mv-next') {
+    if (!mvOk()) return;
+    b.disabled = true;
+    const t = MV.to;
+    const [menus, refl] = await Promise.all([
+      Outbox.list('menus', 'api/menus?date=' + t, (x) => x.date === t),
+      Outbox.list('reflections', 'api/reflections?date=' + t, (x) => x.date === t)]);
+    if (!MV || MV.to !== t) return;
+    menus.sort((a, c) => (a.start_time || '99').localeCompare(c.start_time || '99') || String(a.created_at).localeCompare(String(c.created_at)));
+    MV.dst = { menus, full: menus.filter(hasItems), empty: menus.filter((m) => !hasItems(m)), refl: refl.filter(reflText), reflAll: refl };
+    MV.step = 'confirm'; mvRender(); return;
+  }
+  if (act === 'mv-go' && !mvBusy) { mvBusy = true; try { await mvGo(b.dataset.mode); } finally { mvBusy = false; } }
+}
+async function mvGo(mode) {
+  const s = MV, d = s.dst, src = s.src, to = s.to;
+  flushAll();
+  const before = [], puts = [], dels = [];               // before＝さわる行の元の形（戻すとき全部入れ直す）
+  const put = (kind, orig, row) => { before.push([kind, clone(orig)]); puts.push([kind, row]); };
+  const moving = Day.menus.filter((m) => s.menus.has(m.id));
+  const empty = s.menus.size ? d.empty.slice() : [];
+  const remap = new Map();                                 // 空のメニューへ入れた → 振り返りの menu_id を付けかえ
+  for (const m of moving) {
+    const e = empty.shift();
+    if (e) {
+      put('menus', e, { ...clone(e), items: clone(m.items), from_kind: e.from_kind || m.from_kind, from_id: e.from_id || m.from_id, class_id: e.class_id || m.class_id, updated_at: isoNow() });
+      before.push(['menus', clone(m)]); dels.push(['menus', m.id]); remap.set(m.id, e.id);
+    } else put('menus', m, { ...clone(m), date: to, from_kind: m.from_kind === 'calendar' ? '' : m.from_kind, updated_at: isoNow() });
+  }
+  if (mode === 'swap' && s.menus.size) for (const m of d.full) put('menus', m, { ...clone(m), date: src, from_kind: m.from_kind === 'calendar' ? '' : m.from_kind, updated_at: isoNow() });
+  if (s.refl) {
+    const there = mode === 'swap' ? [] : d.reflAll.slice();
+    for (const r of s.srcRefl) {
+      const mid = remap.get(r.menu_id) || r.menu_id;
+      const same = there.find((x) => x.about === r.about);
+      if (same) {                                          // つなげる：同じ種類の練習のあとは1つに（画面に出るのは1つだけなので）
+        const j = { ...clone(same), said: [same.said, r.said].map((x) => String(x || '').trim()).filter(Boolean).join('\n'),
+          points: [...(same.points || []), ...(r.points || [])], name_warn: !!(same.name_warn || r.name_warn), menu_id: same.menu_id || mid,
+          status: same.status === r.status ? same.status : 'memo', updated_at: isoNow() };
+        put('reflections', same, j); before.push(['reflections', clone(r)]); dels.push(['reflections', r.id]);
+      } else put('reflections', r, { ...clone(r), date: to, menu_id: mid, updated_at: isoNow() });
+    }
+    if (mode === 'swap') for (const r of d.refl) put('reflections', r, { ...clone(r), date: src, updated_at: isoNow() });
+  }
+  for (const [k, row] of puts) Outbox.put(k, row);
+  for (const [k, id] of dels) Outbox.del(k, id);
+  MV = null; closeOv();
+  const n = moving.length, nr = s.refl ? s.srcRefl.length : 0;
+  await openDate(to); await Day.loading; show('menu');
+  bar(`${dlabel(src)} → ${dlabel(to)} に移しました（${[n ? `メニュー${n}つ` : '', nr ? `練習のあと${nr}つ` : ''].filter(Boolean).join('・')}${mode === 'swap' ? '・入れかえ' : ''}）`, async () => {
+    const seen = new Set();                                 // 同じ行が2回入っていたら、いちばん初めの形
+    for (const [k, r] of before) { const key = k + '/' + r.id; if (seen.has(key)) continue; seen.add(key); Outbox.put(k, { ...clone(r), updated_at: isoNow() }); }
+    await openDate(src); await Day.loading; show('menu');
+  }, 20000);
+}
 
 /* =========================================================
    📦 昔の記録（Notion から。見るだけ・さがせる。メニューの部分は今日に写せる）
