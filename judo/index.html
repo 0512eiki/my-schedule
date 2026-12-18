@@ -1096,14 +1096,16 @@ async function pushLabel() {
 const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !(isIOS && !standalone());
 async function pushSync(ask) {
   const note = (step, e) => { try { localStorage.setItem('judo:push', JSON.stringify({ at: new Date().toISOString(), step, err: e ? (String(e.name || '') + ': ' + String(e.message || e)).slice(0, 200) : '' })); } catch {} };
-  let step = 'perm';
+  // 段に入るたびに残す（返ってこないまま止まっても、どの段か分かる）。1つの段は20秒で打ち切る
+  const lim = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('20秒たっても返ってこない')), 20000))]);
+  let step = 'perm'; note('perm…');
   try {
     const perm = ask ? await Notification.requestPermission() : Notification.permission;   // 押したときは、ほかを待つ前に許可を聞く
     if (perm !== 'granted') { note('perm:' + perm); return 'perm'; }
-    step = 'sw'; const reg = await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready;
-    step = 'sub'; const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(JPUSH_KEY) });
-    step = 'save'; const j = sub.toJSON();
-    const { error } = await sb().from('jr_push').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: '柔道の入口 ' + (isIOS ? 'iPhone/iPad ' : 'Mac ') + (standalone() ? 'ホーム画面' : 'ブラウザ') }, { onConflict: 'owner,endpoint' });
+    step = 'sw'; note('sw…'); const reg = await lim(navigator.serviceWorker.register('sw.js', { scope: './' })); await lim(navigator.serviceWorker.ready);
+    step = 'sub'; note('sub…'); const sub = (await lim(reg.pushManager.getSubscription())) || await lim(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(JPUSH_KEY) }));
+    step = 'save'; note('save…'); const j = sub.toJSON();
+    const { error } = await lim(sb().from('jr_push').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: '柔道の入口 ' + (isIOS ? 'iPhone/iPad ' : 'Mac ') + (standalone() ? 'ホーム画面' : 'ブラウザ') }, { onConflict: 'owner,endpoint' }));
     if (error) throw error;
     note('ok'); pushOnNow = true; return 'ok';
   } catch (e) { note(step, e); return step; }
@@ -1206,7 +1208,9 @@ document.addEventListener('visibilitychange', () => {
   if (q.get('cal') === 'year') UI.makeView = 'year';
   JR.ready().then(() => setTab(TABS.includes(t) ? t : OLD[t] || 'today'));
   // 通知を許可ずみの端末は、開くたびに登録を表へ保存し直す（押さなくてよい）
-  JR.ready().then(() => { if (JR.me() && pushOk() && Notification.permission === 'granted') pushSync(false).then(pushLabel); }); }
+  JR.ready().then(() => {
+    try { localStorage.setItem('judo:pushSeen', JSON.stringify({ at: new Date().toISOString(), ok: pushOk(), perm: 'Notification' in window ? Notification.permission : 'none', standalone: standalone() })); } catch {}   // 開いたときの通知の状態（係が Mac の中で読む）
+    if (JR.me() && pushOk() && Notification.permission === 'granted') pushSync(false).then(pushLabel); }); }
 </script>
 <script src="undo.js"></script>
 </body>
