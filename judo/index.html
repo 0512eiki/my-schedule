@@ -889,7 +889,7 @@ function goHash() {
 const FR = { note: ['柔道ノート', KN_URL], jr: ['柔道日誌', '../journal/'], ms: ['My schedule', '../'] };
 function frameEl(k) {
   let f = $('#f-' + k);
-  if (!f) { f = document.createElement('div'); f.id = 'f-' + k; f.className = 'knf'; f.hidden = true; f.innerHTML = `<iframe title="${FR[k][0]}" allow="clipboard-write; microphone"></iframe>`; document.body.append(f); if (typeof JU !== 'undefined') JU.hookFrame(k, f.querySelector('iframe')); }
+  if (!f) { f = document.createElement('div'); f.id = 'f-' + k; f.className = 'knf'; f.hidden = true; f.innerHTML = `<iframe title="${FR[k][0]}" allow="clipboard-write; microphone; web-share"></iframe>`; document.body.append(f); if (typeof JU !== 'undefined') JU.hookFrame(k, f.querySelector('iframe')); }
   return f;
 }
 function placeFrames() { document.querySelectorAll('.knf:not([hidden])').forEach((f) => { const h = $('#' + f.dataset.head); if (h) f.style.top = Math.round(h.getBoundingClientRect().bottom + 8) + 'px'; }); }

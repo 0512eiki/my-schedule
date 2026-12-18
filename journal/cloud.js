@@ -20,8 +20,8 @@
   const AUTH_KEY = 'my-schedule-auth';         // My schedule と同じ → どちらかでログインすれば、もう片方も入れる
   const idToEmail = (id) => `${id.trim().toLowerCase()}@${ID_DOMAIN}`;
   /* 通信は25秒で打ち切る（電波が弱いと「保存中…」のまま固まって見えるため） */
-  function fetchT(url, opts = {}) {
-    const c = new AbortController(), tm = setTimeout(() => c.abort(), 25000);
+  function fetchT(url, opts = {}, ms = 25000) {
+    const c = new AbortController(), tm = setTimeout(() => c.abort(), ms);
     if (opts.signal) { if (opts.signal.aborted) c.abort(); else opts.signal.addEventListener('abort', () => c.abort(), { once: true }); }
     return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(tm));
   }
@@ -295,6 +295,16 @@ body.jr-locked{overflow:hidden}
       if (!s) throw new Auth('login');
       let r;
       try { r = await fetchT(`${SUPABASE_URL}/functions/v1/jr-tidy`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token, apikey: SUPABASE_KEY }, body: JSON.stringify(body) }); }
+      catch (e) { throw new Offline(String(e.message || e)); }
+      return [r.status, await r.json().catch(() => ({ error: 'bad_reply' }))];
+    }
+
+    // ---- 🇺🇸 メニューを英語に（Edge Function jr-en。中身は保存しない・名前は関数の中で伏せてから AI へ）12/19 ----
+    if (path === '/api/menu-en' && method === 'POST') {
+      let s = null; try { ({ data: { session: s } } = await sb.auth.getSession()); } catch {}
+      if (!s) throw new Auth('login');
+      let r;
+      try { r = await fetchT(`${SUPABASE_URL}/functions/v1/jr-en`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token, apikey: SUPABASE_KEY }, body: JSON.stringify(body) }, 90000); }   // AI は長くかかることがあるので90秒まで待つ
       catch (e) { throw new Offline(String(e.message || e)); }
       return [r.status, await r.json().catch(() => ({ error: 'bad_reply' }))];
     }

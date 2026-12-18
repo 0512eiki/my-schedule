@@ -19,6 +19,8 @@
    ========================================================= */
 import { mergeMenu, menuKey, menuFromLines, isCalId, arcParts, arcPhotos, arcPlain, classFor, classesOn, minutesBetween, pickClass, monthOf,
   splitAmt, stepAmt, quickAmt, fmtAmt, amtLabel, replaceAmt, addAmt, removeAmt, AMT_KINDS } from './rules.mjs';
+import { composeEn } from './menu-en.mjs';
+import { findNameLike } from './review-parse.mjs';
 const CLOUD = !!(window.JR && window.JR.cloud);
 const esc = (s) => escapeHtml(String(s ?? ''));
 const isoNow = () => new Date().toISOString();
@@ -64,13 +66,14 @@ async function loadDay(d) {
   Day.menus = menus; carry = co || { from_date: null, items: [] };
   menuBase.clear(); for (const m of menus) menuBase.set(m.id, clone(m));
   renderMenus(); notify('date');
-  snRestore();
+  snRestore(); enRestore();
 }
 async function loadTemplates() {
   Day.templates = await Outbox.list('templates', 'api/templates');
   Day.templates.sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.created_at).localeCompare(String(b.created_at)));
   seedPieces();
   renderTplList();
+  enRestore();
 }
 
 function reload(d) { Day.loading = loadDay(d || state.date || today()); return Day.loading; }
@@ -447,7 +450,7 @@ function renderMenus() {
       ${setsHTML(m)}
       <div class="mn-items">${itemsHTML(m.items)}</div>
       ${piecesHTML(m)}
-      <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button><button class="btn sub" data-act="from-ink">✍️ 手書きからメニューにする</button><button class="btn sub" data-act="to-tpl">📦 セットとして保存</button><button class="lnk del" data-act="del-menu">このメニューを消す</button></div>
+      <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button><button class="btn sub" data-act="from-ink">✍️ 手書きからメニューにする</button><button class="btn sub" data-act="to-tpl">📦 セットとして保存</button><button class="btn sub" data-act="to-en">🇺🇸 英語で送る</button><button class="lnk del" data-act="del-menu">このメニューを消す</button></div>
     </section>`).join('');
   const create = `<section class="card glass mn-new">
       <h3>${Day.menus.length ? '＋ もう1つメニューを作る <span>1日に2回の練習など</span>' : '📋 この日のメニューはまだありません'}</h3>
@@ -524,6 +527,7 @@ vMenu.addEventListener('click', (e) => {
   if (act === 'fix-time') { fixing.add(m.id); document.activeElement?.blur?.(); renderMenus(); setTimeout(() => vMenu.querySelector(`[data-menu="${m.id}"] [data-k=start_time]`)?.focus(), 30); return; }
   if (act === 'fill-tpl') { const t = Day.templates.find((x) => x.id === b.dataset.t); if (!t) return; m.items = clone(t.items); m.from_kind = 'template'; m.from_id = t.id; }
   else if (act === 'to-tpl') { return openSetName(m); }
+  else if (act === 'to-en') { return openEn('menu', m); }
   else if (act === 'del-menu') {
     if (!sure(b, '本当に消す？（もう一度押す）')) return;
     Day.menus = Day.menus.filter((x) => x !== m); clearTimeout(timers.get('menus/' + m.id)?.[0]); timers.delete('menus/' + m.id);
@@ -886,7 +890,7 @@ function openTemplate(t) {
       <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button></div>
       <div class="row"><button class="lnk del" data-act="del-tpl">このセットを消す</button></div>
     </div>
-    <div class="rv-foot"><button class="btn sub" data-act="use-tpl">${Day.date ? dlabel(Day.date) + ' に使う' : 'この日に使う'}</button><button class="btn" data-act="close">閉じる</button></div></div>`;
+    <div class="rv-foot"><button class="btn sub" data-act="tpl-en">🇺🇸 英語で送る</button><button class="btn sub" data-act="use-tpl">${Day.date ? dlabel(Day.date) + ' に使う' : 'この日に使う'}</button><button class="btn" data-act="close">閉じる</button></div></div>`;
   if (Outbox.pending('templates', t.id)) setSt('templates', t.id, '📴 端末に保存（つながったら送ります）', 'wait');
 }
 function closeOv() { flushAll(); tov.hidden = true; tov.innerHTML = ''; TP = null; document.body.classList.remove('rv-open'); }
@@ -904,6 +908,7 @@ tov.addEventListener('click', (e) => {
   const act = b.dataset.act;
   if (TP.kind === 'setname') return snAct(act, b);
   if (TP.kind === 'move') return mvAct(act, b);
+  if (TP.kind === 'en') return enAct(act, b);
   if (act === 'close') return closeOv();
   if (TP.kind === 'arc') return arcAct(act);
   const t = TP.row;
@@ -913,6 +918,7 @@ tov.addEventListener('click', (e) => {
     Day.templates = Day.templates.filter((x) => x !== t); clearTimeout(timers.get('templates/' + t.id)?.[0]); timers.delete('templates/' + t.id);
     Outbox.del('templates', t.id); closeOv(); renderTplList(); toast('セットを消しました'); return;
   }
+  if (act === 'tpl-en' && !isPieces(t)) return openEn('tpl', t);
   if (act === 'use-tpl' && !isPieces(t)) { closeOv(); show('menu'); addMenu(newMenu(Day.date, { items: t.items, from_kind: 'template', from_id: t.id })); toast(`「${t.name}」を${dlabel(Day.date)}のメニューに入れました`); return; }
   const ri = +(b.closest('.mi')?.dataset.i ?? -1), gone = act === 'rm' ? t.items[ri] : null, before = gone ? clone(t.items) : null;
   if (!itemAct(t.items, act, ri)) return;
@@ -935,6 +941,149 @@ $('tplNew').addEventListener('click', () => {
   Day.templates.push(t); renderTplList(); saveLater('templates', t, 0); openTemplate(t);
   setTimeout(() => { const i = tov.querySelector('[data-k=name]'); if (i) { i.focus(); i.select(); } }, 30);
 });
+
+/* =========================================================
+   🇺🇸 英語で送る（12/19 本人「日誌のメニューを英語にして誰かに送りたいときはどうしたらいい？」）
+   ・メニュー（と 📦 セットの窓）の「🇺🇸 英語で送る」→ 英語にして、日本語と英語を並べて出す。英語の欄は直せる
+   ・訳は公開版では Supabase の jr-en（Claude Sonnet。柔道ノートの訳と同じやり方・訳し方のくせも使う）。決まりは menu-en.mjs
+   ・「📋 コピー」と「📤 共有」（iPhone・Mac の共有メニュー。LINE・メッセージ・メールなどは本人が選ぶ）。アプリからだれかに送ることはしない
+   ・名前らしい言葉（日本語の元・英語・伏せた [name]）があると「⚠ 名前が入っています」。コピー・共有は2回押し
+   ・書きかけ（直した英語・はじめのひとこと）は打つたびに端末に残す（jr:draft:en）。閉じても・アプリが落ちても、開き直すと続きから
+   ========================================================= */
+const EN_KEY = 'jr:draft:en';
+const enStore = () => { try { const j = JSON.parse(localStorage.getItem(EN_KEY) || 'null'); return j && j.d ? j : { open: null, d: {} }; } catch { return { open: null, d: {} }; } };
+const enKeep = (st) => {
+  const ks = Object.keys(st.d).sort((a, b) => (st.d[b].at || 0) - (st.d[a].at || 0));
+  for (const k of ks.slice(12)) delete st.d[k];                                   // 古い書きかけは12こまで
+  try { localStorage.setItem(EN_KEY, JSON.stringify(st)); } catch {}
+};
+const enSig = (src) => JSON.stringify([src.title, src.items.map((it) => [it.name, it.note])]);
+let EN = null;
+function enSrc(kind, row) {
+  const items = (row.items || []).map((it) => ({ name: String(it.name || '').trim(), note: String(it.note || '').trim() })).filter((it) => it.name || it.note);
+  return { kind, id: row.id, key: kind + '/' + row.id, date: kind === 'menu' ? row.date : '', title: kind === 'menu' ? String(row.title || '').trim() : String(row.name || '').trim(), items };
+}
+function openEn(kind, row) {
+  flushAll();
+  const src = enSrc(kind, row);
+  if (!src.items.length) { toast('メニューに項目がありません'); return; }
+  const st = enStore(), dr = st.d[src.key];
+  EN = { src, en: dr ? dr.en : null, intro: dr ? dr.intro || '' : '', edited: !!(dr && dr.edited), stale: !!(dr && dr.sig !== enSig(src)), busy: false, err: '', t0: 0 };
+  st.open = src.key; enKeep(st);
+  TP = { kind: 'en' };
+  tov.hidden = false; document.body.classList.add('rv-open');
+  if (EN.en) enRender(); else enTranslate();
+}
+function enSave() {
+  if (!EN) return;
+  const st = enStore();
+  if (EN.en) st.d[EN.src.key] = { en: EN.en, intro: EN.intro, edited: EN.edited, sig: enSig(EN.src), at: Date.now() };
+  st.open = EN.src.key; enKeep(st);
+}
+// AI に送る前に、名前らしい言葉（柔道ノートの選手名の一覧もふくむ）を 〇〇 に伏せる（関数の中でももう一度伏せる）
+function enMasked(src) {
+  const hits = findNameLike([src.title, ...src.items.map((it) => it.name + '\n' + it.note)].join('\n')).sort((a, b) => b.length - a.length);
+  const m = (t) => hits.reduce((x, h) => x.split(h).join(/(さん|くん|君|ちゃん|選手)$/.test(h) ? '〇〇' + h.match(/(さん|くん|君|ちゃん|選手)$/)[0] : '〇〇'), String(t || ''));
+  return { title: m(src.title), items: src.items.map((it) => ({ name: m(it.name), note: m(it.note) })), date: src.date };
+}
+let enTick = 0;
+async function enTranslate() {
+  const my = EN; if (!my) return;
+  my.busy = true; my.err = ''; my.t0 = Date.now(); enRender();
+  clearInterval(enTick); enTick = setInterval(() => { const s = tov.querySelector('.en-busy b'); if (s && EN === my) s.textContent = Math.round((Date.now() - my.t0) / 1000) + '秒'; else clearInterval(enTick); }, 1000);
+  try {
+    const r = await Promise.race([
+      JR.fetch('api/menu-en', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(enMasked(my.src)) }),
+      new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 95000))]);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(j.items) || j.items.length !== my.src.items.length) throw new Error(j.error || String(r.status));
+    my.en = { title: String(j.title || ''), items: j.items.map((it) => ({ name: String(it.name || ''), note: String(it.note || '') })) };
+    my.masked = j.masked || 0; my.edited = false; my.stale = false;
+  } catch (e) {
+    const m = String(e.message || e);
+    my.err = /fetch|network|offline|load failed/i.test(m) ? 'つながらないので英語にできませんでした。電波を確かめて「🔄 英語にし直す」を押してください'
+      : m === 'timeout' ? '時間がかかりすぎたのでやめました。「🔄 英語にし直す」でもう一度'
+      : m === 'login' || m === '401' ? 'ログインが切れています。入り直してからもう一度'
+      : '英語にできませんでした。「🔄 英語にし直す」でもう一度';
+  }
+  my.busy = false; clearInterval(enTick);
+  if (EN === my) { enSave(); enRender(); }
+}
+const enText = () => (EN && EN.en ? composeEn({ ...EN.en, date: EN.src.date, intro: EN.intro }) : '');
+function enNames() {
+  if (!EN || !EN.en) return [];
+  const ja = [EN.src.title, ...EN.src.items.map((it) => it.name + ' ' + it.note)].join('\n');
+  const hits = new Set([...findNameLike(ja), ...findNameLike(enText())]);
+  if (/\[name\]|〇〇/.test(enText())) hits.add('[name]（名前を伏せた所）');
+  return [...hits];
+}
+function enWarn() {
+  const w = tov.querySelector('.en-warn'); if (!w) return;
+  const hits = enNames();
+  w.innerHTML = hits.length ? `⚠ 名前が入っています：${hits.map(esc).join('・')}<small>送る前に直すか、イニシャルにしてください</small>` : '';
+  const p = tov.querySelector('.en-prev'); if (p) p.textContent = enText();
+}
+function enRender() {
+  const s = EN; if (!s) return;
+  const head = `<div class="rv-head"><b>🇺🇸 英語で送る</b><small class="en-what">${s.src.kind === 'menu' ? dlabel(s.src.date) + 'のメニュー' : '📦 セット'}</small><button class="ib" data-act="close" title="閉じる">✕</button></div>`;
+  const busy = s.busy ? `<div class="en-busy">🇺🇸 英語にしています…（<b>0秒</b>）</div>` : '';
+  const err = s.err ? `<div class="en-err">${esc(s.err)}</div>` : '';
+  const stale = s.stale && !s.busy ? '<div class="mv-note">日本語のメニューが、英語にしたあとで変わっています。「🔄 英語にし直す」で合わせられます</div>' : '';
+  const e = s.en;
+  const rows = e ? `<div class="en-grid">
+      <div class="en-ja"><small>題</small>${esc(s.src.title || '練習')}</div><div class="en-in"><input data-en="title" value="${esc(e.title)}" maxlength="120" lang="en" autocapitalize="sentences"></div>
+      ${s.src.items.map((it, i) => `<div class="en-ja"><small>${i + 1}</small>${esc(it.name)}${it.note ? `<em>${esc(it.note)}</em>` : ''}</div>
+        <div class="en-in"><input data-en="name" data-i="${i}" value="${esc(e.items[i].name)}" lang="en" autocapitalize="sentences">${it.note || e.items[i].note ? `<input class="en-note" data-en="note" data-i="${i}" value="${esc(e.items[i].note)}" lang="en" placeholder="note">` : ''}</div>`).join('')}
+    </div>
+    <label class="tp-name en-intro">はじめのひとこと（英語・なくてもOK）<input data-en="intro" value="${esc(s.intro)}" placeholder="例：Here is the menu for Friday." lang="en" maxlength="200"></label>
+    <div class="mv-h">送る文（このままコピー・共有されます）</div><pre class="en-prev"></pre>` : '';
+  tov.innerHTML = `<div class="rv glass en">${head}<div class="rv-body">${busy}${err}${stale}${rows}
+      <div class="en-warn" aria-live="polite"></div>
+      <p class="sn-help">アプリからはだれにも送りません。コピーか共有で、送り先は自分で選びます。直した英語は自動で残ります</p></div>
+    <div class="rv-foot"><button class="btn sub" data-act="en-redo"${s.busy ? ' disabled' : ''}>🔄 英語にし直す</button><button class="btn sub" data-act="en-copy"${e && !s.busy ? '' : ' disabled'}>📋 コピー</button><button class="btn" data-act="en-share"${e && !s.busy ? '' : ' disabled'}>📤 共有</button></div></div>`;
+  enWarn();
+}
+tov.addEventListener('input', (e) => {
+  if (!TP || TP.kind !== 'en' || !EN || !EN.en) return;
+  const el = e.target, k = el.dataset.en; if (!k) return;
+  if (k === 'title') EN.en.title = el.value;
+  else if (k === 'intro') EN.intro = el.value;
+  else { const it = EN.en.items[+el.dataset.i]; if (!it) return; it[k] = el.value; }
+  EN.edited = true; enSave(); enWarn();
+});
+async function enCopy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove(); return ok;
+}
+async function enAct(act, b) {
+  if (act === 'close') { const st = enStore(); st.open = null; enKeep(st); EN = null; clearInterval(enTick); closeOv(); return; }
+  if (!EN) return;
+  if (act === 'en-redo') {
+    if (EN.busy) return;
+    if (EN.edited && !sure(b, '直した分が消えます。もう一度')) return;
+    return enTranslate();
+  }
+  if ((act === 'en-copy' || act === 'en-share') && EN.en) {
+    if (enNames().length && !sure(b, '名前あり。もう一度で続ける')) return;
+    const text = enText();
+    if (act === 'en-share' && navigator.share) {
+      try { await navigator.share({ text }); toast('共有しました（送ったかどうかは、選んだアプリで確かめてください）'); } catch (e) { if (e && e.name !== 'AbortError') toast(await enCopy(text) ? '共有できなかったので、コピーしました' : '共有できませんでした'); }
+      return;
+    }
+    const ok = await enCopy(text);
+    toast(ok ? (act === 'en-share' ? 'この画面では共有が使えないので、コピーしました。送りたいアプリに貼りつけてください' : 'コピーしました。送りたいアプリに貼りつけてください') : 'コピーできませんでした（送る文を長押しで選んでコピー）');
+  }
+}
+// 開き直したとき：英語の窓を開いていたら続きから出す
+function enRestore() {
+  const st = enStore(); if (!st.open || (TP && !tov.hidden)) return;
+  const [kind, id] = [st.open.slice(0, st.open.indexOf('/')), st.open.slice(st.open.indexOf('/') + 1)];
+  const row = kind === 'menu' ? Day.menus.find((m) => m.id === id) : kind === 'tpl' ? Day.templates.find((t) => t.id === id) : null;
+  if (row) { if (kind === 'menu') show('menu'); openEn(kind, row); }
+}
 
 /* =========================================================
    📦 セットとして保存：先に名前を入れる（12/19 本人「セットとして保存するときは名前をつけて保存できるようにしたい」）
