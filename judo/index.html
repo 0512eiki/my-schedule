@@ -1091,18 +1091,30 @@ async function pushLabel() {
   try { if ('serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker.getRegistration('./'); pushOnNow = !!(reg && await reg.pushManager.getSubscription()); } } catch {}
   const b = $('#jPush'); if (b) { b.textContent = pushOnNow ? '🔔 通知：オン' : '🔔 通知をオンにする'; b.setAttribute('aria-pressed', String(pushOnNow)); }
 }
+/* 12/19 通知の登録が表（jr_push）に1件も入っていなかった：端末に申し込みが残ると「オン」と出て、表に保存し直さなかった
+   → 許可済みなら、開くたびに表へ保存し直す（pushSync）。止まった段と中身は端末の judo:push に残す（係が Mac の中で読める） */
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !(isIOS && !standalone());
+async function pushSync(ask) {
+  const note = (step, e) => { try { localStorage.setItem('judo:push', JSON.stringify({ at: new Date().toISOString(), step, err: e ? (String(e.name || '') + ': ' + String(e.message || e)).slice(0, 200) : '' })); } catch {} };
+  let step = 'perm';
+  try {
+    const perm = ask ? await Notification.requestPermission() : Notification.permission;   // 押したときは、ほかを待つ前に許可を聞く
+    if (perm !== 'granted') { note('perm:' + perm); return 'perm'; }
+    step = 'sw'; const reg = await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready;
+    step = 'sub'; const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(JPUSH_KEY) });
+    step = 'save'; const j = sub.toJSON();
+    const { error } = await sb().from('jr_push').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: '柔道の入口 ' + (isIOS ? 'iPhone/iPad ' : 'Mac ') + (standalone() ? 'ホーム画面' : 'ブラウザ') }, { onConflict: 'owner,endpoint' });
+    if (error) throw error;
+    note('ok'); pushOnNow = true; return 'ok';
+  } catch (e) { note(step, e); return step; }
+}
 async function pushOn() {
   if (isIOS && !standalone()) return toast('ホーム画面に追加した「柔道」から開くと、通知をオンにできます');
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return toast('この端末では通知が使えません');
-  try {
-    if ((await Notification.requestPermission()) !== 'granted') return toast('通知が許可されませんでした（設定 → 通知 から変えられます）');
-    const reg = await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready;
-    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(JPUSH_KEY) });
-    const j = sub.toJSON();
-    const { error } = await sb().from('jr_push').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: '柔道の入口 ' + (isIOS ? 'iPhone/iPad ' : '') + (standalone() ? 'ホーム画面' : 'ブラウザ') }, { onConflict: 'owner,endpoint' });
-    if (error) throw error;
-    toast('🔔 通知をオンにしました（練習のあと・選手の記録と質問）'); pushLabel();
-  } catch { toast('通知をオンにできませんでした（電波を確かめて、もう一度）'); }
+  if (!pushOk()) return toast('この端末では通知が使えません');
+  const r = await pushSync(true);
+  if (r === 'ok') { toast('🔔 通知をオンにしました（練習のあと・選手の記録と質問）'); pushLabel(); }
+  else if (r === 'perm') toast('通知が許可されませんでした（設定 → 通知 から変えられます）');
+  else toast('通知をオンにできませんでした（' + ({ sw: '準備', sub: '申し込み', save: '保存' }[r] || r) + 'で止まりました。もう一度押してください）');
 }
 function clearGo() { try { const u = new URL(location.href); u.searchParams.delete('go'); history.replaceState(null, '', u.pathname + (u.search || '')); } catch {} }
 /* ---------- タブ ---------- */
@@ -1150,7 +1162,7 @@ document.addEventListener('click', (e) => {
   if (act === 'tAppend') trayToJournal(a.dataset.id);
   // 選手
   if (act === 'names') { UI.names = !UI.names; renderAth(); }
-  if (act === 'push') { if (pushOnNow) toast('通知はオンです（止めるときは iPhone の 設定 → 通知 → 柔道）'); else pushOn(); }
+  if (act === 'push') { if (pushOnNow) { pushSync(false); toast('通知はオンです（止めるときは 設定 → 通知 → 柔道）'); } else pushOn(); }
   if (act === 'makeView') { UI.makeView = a.dataset.v; renderMake(); }
   if (act === 'athView') { UI.athView = a.dataset.v; renderAth(); }
   if (act === 'athNote') { UI.athView = 'note'; if (!UI.go) UI.go = 'reply'; setTab('ath'); }
@@ -1192,7 +1204,9 @@ document.addEventListener('visibilitychange', () => {
   if (t === 'cal' || t === 'look') UI.makeView = 'rec'; if (t === 'search') UI.makeView = 'search'; if (t === 'parts') UI.makeView = 'own';
   UI.go = String(q.get('go') || '').slice(0, 120);
   if (q.get('cal') === 'year') UI.makeView = 'year';
-  JR.ready().then(() => setTab(TABS.includes(t) ? t : OLD[t] || 'today')); }
+  JR.ready().then(() => setTab(TABS.includes(t) ? t : OLD[t] || 'today'));
+  // 通知を許可ずみの端末は、開くたびに登録を表へ保存し直す（押さなくてよい）
+  JR.ready().then(() => { if (JR.me() && pushOk() && Notification.permission === 'granted') pushSync(false).then(pushLabel); }); }
 </script>
 <script src="undo.js"></script>
 </body>
