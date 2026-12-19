@@ -497,7 +497,7 @@ vMenu.addEventListener('click', (e) => {
   if (act === 'ask') { $('askMsg').hidden = false; return; }
   if (act === 'cls-setup') { window.JournalRecords?.openClasses(); return; }
   if (act === 'new-blank') { const nm = withNextClass(newMenu(Day.date)); addMenu(nm); setTimeout(() => vMenu.querySelector(`[data-menu="${nm.id}"] .nm`)?.focus(), 30); return; }
-  if (act === 'new-tpl') { const t = Day.templates.find((x) => x.id === b.dataset.t); if (t) addMenu(withNextClass(newMenu(Day.date, { items: t.items, from_kind: 'template', from_id: t.id }))); return; }
+  if (act === 'new-tpl') { openSetPop(null, b.dataset.t); return; }   // 12/19：押すと中身 →「✓ この日のメニューにする」で作る
   if (act === 'new-from-ink') return fromInk(null, b);
   if (act === 'move-day') return openMove();
   if (!m) return;
@@ -510,7 +510,7 @@ vMenu.addEventListener('click', (e) => {
     saveLater('menus', m, 0); document.activeElement?.blur?.(); renderMenus(); return;
   }
   // 📦 セット・🧩 ピース（12/10）
-  if (act === 'set-in') { const t = setList().find((x) => x.id === b.dataset.t); if (t) putSet(m, t); return; }
+  if (act === 'set-in') { openSetPop(m, b.dataset.t); return; }   // 12/19 本人：1回押すと中身の小窓 →「✓ このメニューに入れる」で入る
   if (act === 'set-open') { const t = setList().find((x) => x.id === b.dataset.t); if (t) openTemplate(t); return; }
   if (act === 'set-edit') { setEdit = !setEdit; document.activeElement?.blur?.(); renderMenus(); return; }
   if (act === 'set-new') { $('tplNew').click(); return; }
@@ -656,7 +656,7 @@ function setsHTML(m) {
   const ts = setList(), tod = todaySet(m);
   const order = tod ? [tod, ...ts.filter((t) => t !== tod)] : ts;
   const btn = (t) => `<button class="pz-set${t === tod ? ' today' : ''}${setEdit ? ' edit' : ''}" data-act="${setEdit ? 'set-open' : 'set-in'}" data-t="${esc(t.id)}" data-long="set" title="${esc(t.name)}"><b>${setEdit ? '✏️ ' : ''}${esc(t.name)}</b><small>${t === tod ? '今日のクラス・' : ''}${t.items.length}つ</small></button>`;
-  return `<div class="pz-box pz-sets"><div class="pz-h"><b>📦 セットで入れる</b><small>${setEdit ? '押すと中身を直せます' : '押すと丸ごと入る・長押しで中身'}</small>
+  return `<div class="pz-box pz-sets"><div class="pz-h"><b>📦 セットで入れる</b><small>${setEdit ? '押すと中身を直せます' : '押すと中身 →「✓ 入れる」で入る'}</small>
       <button class="lnk" data-act="set-edit">${setEdit ? '✓ 直し終わる' : '✏️ 直す'}</button></div>
     <div class="pz-row">${order.map(btn).join('')}${setEdit ? '<button class="pz-set ghost" data-act="set-new"><b>＋ 新しいセット</b><small>空から作る</small></button>' : ''}
       ${!ts.length && !setEdit ? '<span class="mn-empty">セットはまだありません（「📋 型として保存」か「✏️ 直す」で作る）</span>' : ''}</div></div>`;
@@ -689,7 +689,7 @@ function putPiece(m, name) {
 // 長押しの小窓（ピース：数を変えて足す／セット：中身を全部見る）
 const pz = document.createElement('div');
 pz.className = 'rv-ov pz-ov'; pz.hidden = true; document.body.appendChild(pz);
-let PZ = null, pzAt = 0;   // pzAt：開いた時刻。長押しの指を離した時のタップ（小窓の外や真ん中のボタンに当たる）で閉じたり押したりしないように
+let PZ = null, pzAt = 0;   // pzAt：開いた時刻（performance.now。端末の時計が止まって見えても進む）。長押しの指を離した時のタップ（小窓の外や真ん中のボタンに当たる）で閉じたり押したりしないように
 function openPiecePop(m, i) {
   const p = pieceItems()[i]; if (!p) return;
   PZ = { kind: 'piece', menu: m.id, i };
@@ -697,19 +697,43 @@ function openPiecePop(m, i) {
     <label class="pz-amt">数・時間<input id="pzAmt" value="${esc(p.note || '')}" placeholder="例：3分×5・200本（なくてもOK）" maxlength="40"></label>
     <div class="pz-quick" id="pzChips">${amtChips(p.note || '')}<small>押すと − ＋ で変えられる</small></div>
     <div class="pz-pop-f"><button class="btn" data-act="pz-put">この数で足す</button><button class="btn sub" data-act="pz-keep">いつもの数にする</button></div></div>`;
-  pz.hidden = false; pzAt = Date.now();
+  pz.hidden = false; pzAt = performance.now();
 }
+// 📦 セットの小窓（12/19 本人「1回タップしたらポップアップで中身が見えて、『決定』でその日のメニューに入るように」）
+//   m あり＝そのメニューに入れる（空なら置きかえ・項目があれば後ろに足す）／m なし＝この日の新しいメニューにする。どちらも入れたあと「戻す」
 function openSetPop(m, id) {
   const t = setList().find((x) => x.id === id); if (!t) return;
-  PZ = { kind: 'set', menu: m && m.id, id };
-  pz.innerHTML = `<div class="pz-pop glass" role="dialog"><div class="pz-pop-h"><b>📦 ${esc(t.name)}</b><small>${t.items.length}つ</small><button class="ib" data-act="pz-close" title="閉じる">✕</button></div>
+  PZ = { kind: 'set', menu: m && m.id, id, isNew: !m };
+  const how = m ? (blankItems(m.items) ? `「${esc(m.title || '練習')}」に入ります` : `「${esc(m.title || '練習')}」の後ろ（今の${m.items.length}つのあと）に足します`) : `${dlabel(Day.date)}の新しいメニューになります`;
+  pz.innerHTML = `<div class="pz-pop glass pz-setpop" role="dialog" aria-label="セットの中身"><div class="pz-grab" aria-hidden="true"></div>
+    <div class="pz-pop-h"><b>📦 ${esc(t.name)}</b><small>${t.items.length}つ</small><button class="ib" data-act="pz-close" title="閉じる">✕</button></div>
     <ol class="pz-list">${t.items.map((it) => `<li>${esc(it.name || '（名前なし）')}${it.note ? `<small>${esc(it.note)}</small>` : ''}</li>`).join('') || '<li>（項目なし）</li>'}</ol>
-    <div class="pz-pop-f">${m ? '<button class="btn" data-act="pz-set">このセットを入れる</button>' : ''}<button class="btn sub" data-act="pz-open">✏️ 中身を直す</button></div></div>`;
-  pz.hidden = false; pzAt = Date.now();
+    <div class="pz-how">${how}</div>
+    <div class="pz-pop-f"><button class="btn" data-act="pz-set">✓ ${m ? 'このメニューに入れる' : 'この日のメニューにする'}</button><button class="btn sub" data-act="pz-close">やめる</button>
+      <button class="lnk" data-act="pz-open">✏️ 中身を直す</button></div></div>`;
+  pz.hidden = false; pzAt = performance.now();
 }
+// 上から下へのスライドで閉じる（本人の決まり）。中の一覧が上までスクロールしている時だけ
+let pzSw = null;
+pz.addEventListener('pointerdown', (e) => {
+  const pop = e.target.closest('.pz-pop'); if (!pop || e.pointerType === 'mouse' || e.target.closest('input, button')) { pzSw = null; return; }
+  const list = e.target.closest('.pz-list'); if (list && list.scrollTop > 0) { pzSw = null; return; }
+  pzSw = { y: e.clientY, x: e.clientX, pop, dy: 0 };
+});
+pz.addEventListener('pointermove', (e) => {
+  if (!pzSw) return;
+  const dy = e.clientY - pzSw.y;
+  if (dy < 0 || Math.abs(e.clientX - pzSw.x) > Math.abs(dy) + 10) { if (dy < -6) { pzSw.pop.style.transform = ''; pzSw = null; } return; }
+  pzSw.dy = dy; pzSw.pop.style.transition = 'none'; pzSw.pop.style.transform = `translateY(${dy}px)`;
+});
+['pointerup', 'pointercancel'].forEach((k) => pz.addEventListener(k, () => {
+  if (!pzSw) return; const { pop, dy } = pzSw; pzSw = null;
+  pop.style.transition = 'transform .18s'; 
+  if (dy > 80) { pop.style.transform = 'translateY(100vh)'; setTimeout(closePz, 160); } else pop.style.transform = '';
+}));
 const closePz = () => { pz.hidden = true; pz.innerHTML = ''; PZ = null; };
 pz.addEventListener('click', (e) => {
-  if (Date.now() - pzAt < 450) return;
+  if (performance.now() - pzAt < 450) return;
   if (e.target === pz) return closePz();
   const b = e.target.closest('[data-act]'); if (!b || !PZ) return;
   const act = b.dataset.act, m = Day.menus.find((x) => x.id === PZ.menu);
@@ -720,7 +744,13 @@ pz.addEventListener('click', (e) => {
     if (p) { p.note = amt; saveLater('templates', row, 0); toast(`「${p.name}」のいつもの数を「${amt || 'なし'}」にしました`); }
     closePz(); renderMenus(); return;
   }
-  if (act === 'pz-set' && m) { const t = setList().find((x) => x.id === PZ.id); closePz(); if (t) putSet(m, t); return; }
+  if (act === 'pz-set') {
+    const t = setList().find((x) => x.id === PZ.id), isNew = PZ.isNew; closePz(); if (!t) return;
+    if (m) return putSet(m, t);
+    if (isNew) { const nm = withNextClass(newMenu(Day.date, { items: t.items, from_kind: 'template', from_id: t.id })); addMenu(nm);
+      bar(`📦 ${t.name}で${dlabel(nm.date)}のメニューを作りました`, () => { Day.menus = Day.menus.filter((x) => x.id !== nm.id); clearTimeout(timers.get('menus/' + nm.id)?.[0]); timers.delete('menus/' + nm.id); Outbox.del('menus', nm.id).then(() => renderList()); renderMenus(); }); }
+    return;
+  }
   if (act === 'pz-open') { const t = setList().find((x) => x.id === PZ.id); closePz(); if (t) openTemplate(t); return; }
 });
 document.addEventListener('keydown', (e) => { if (!pz.hidden && e.key === 'Escape') closePz(); });
@@ -732,13 +762,13 @@ vMenu.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-long]'); if (!b || setEdit && b.dataset.long === 'set') return;
   lpAt = { x: e.clientX, y: e.clientY };
   lpT = setTimeout(() => {
-    lpFired = Date.now(); const m = menuOf(b); if (!m) return;
+    lpFired = performance.now(); const m = menuOf(b); if (!m) return;
     if (b.dataset.long === 'piece') openPiecePop(m, +b.dataset.p); else openSetPop(m, b.dataset.t);
   }, 500);
 });
 vMenu.addEventListener('pointermove', (e) => { if (lpAt && Math.hypot(e.clientX - lpAt.x, e.clientY - lpAt.y) > 10) { clearTimeout(lpT); lpAt = null; } });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((k) => vMenu.addEventListener(k, () => { clearTimeout(lpT); lpAt = null; }));
-vMenu.addEventListener('click', (e) => { if (lpFired && Date.now() - lpFired < 800 && e.target.closest('[data-long]')) { lpFired = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+vMenu.addEventListener('click', (e) => { if (lpFired && performance.now() - lpFired < 800 && e.target.closest('[data-long]')) { lpFired = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 vMenu.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-long]')) e.preventDefault(); });
 
 /* =========================================================

@@ -388,6 +388,16 @@ body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cu
 .pz-list{margin:0 0 14px 1.3em;padding:0;font-size:14.5px;line-height:1.7;max-height:50vh;overflow:auto;word-break:break-word}
 .pz-list small{color:var(--faint);margin-left:6px}
 .pz-pop-f{display:flex;gap:8px;flex-wrap:wrap}
+/* 📦 セットの小窓（12/19）：押すと中身 →「✓ 入れる」。上から下へのスライドで閉じる */
+.pz-setpop{touch-action:pan-x;position:relative}
+.pz-setpop .pz-list{touch-action:pan-y}
+.pz-grab{width:44px;height:5px;border-radius:3px;background:rgba(30,40,80,.18);margin:-4px auto 8px}
+.pz-how{font-size:12.5px;color:var(--dim);margin:-6px 0 12px;overflow-wrap:anywhere}
+.pz-setpop{background:#fff}
+.pz-setpop .pz-list{margin-left:0;padding-left:1.7em;list-style:decimal outside}
+.pz-setpop .pz-pop-f .btn{flex:1 1 40%;min-width:0;white-space:normal}
+.pz-setpop .pz-pop-f [data-act=pz-set]{flex-basis:100%;order:-1;height:50px;font-size:16px}
+.pz-setpop .pz-pop-f .lnk{flex:1 1 40%;text-align:center}
 /* 🔢 数のボタン・数の板（12/10 本人：見本 A） */
 .mi.has-amt{grid-template-columns:auto 1fr auto auto;grid-template-areas:"grip nm amt ops" "grip note note ops"}
 .amts{grid-area:amt;display:flex;gap:5px;align-items:center}
