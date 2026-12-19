@@ -140,6 +140,19 @@ ol.items li .x{border:0;background:none;color:var(--faint);font-size:18px;width:
 .pzr{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pzr button{border:1px dashed var(--line2);background:#fff;border-radius:999px;padding:6px 12px;font-size:15px;font-weight:800}
 .pzr button.set{border-style:solid;background:var(--soft)}
+/* 📦 セットの小窓（12/19・日誌と同じ形） */
+.setpop-ov{position:fixed;inset:0;z-index:80;background:rgba(15,18,35,.32);display:grid;place-items:center;padding:12px}
+.setpop-ov[hidden]{display:none}
+.setpop{width:min(400px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:#fff;border-radius:18px;padding:12px 14px 14px;box-shadow:0 12px 40px rgba(20,24,40,.25);touch-action:pan-x}
+.setpop .grab{width:44px;height:5px;border-radius:3px;background:rgba(30,40,80,.18);margin:0 auto 8px}
+.sp-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}.sp-h b{flex:1;font-size:17px;word-break:break-word}.sp-h small{color:var(--dim)}
+.sp-h .x{border:0;background:transparent;font-size:18px;width:36px;height:36px;border-radius:10px}
+.sp-list{margin:0 0 10px;padding-left:1.7em;font-size:15px;line-height:1.7;max-height:50vh;overflow:auto;touch-action:pan-y;word-break:break-word}
+.sp-list small{color:var(--dim);margin-left:6px}
+.sp-how{font-size:12.5px;color:var(--dim);margin:0 0 12px}
+.sp-f{display:flex;flex-wrap:wrap;gap:8px}.sp-f .btn{flex:1 1 40%;min-width:0}
+.sp-f [data-sp=go]{flex-basis:100%;order:-1;height:50px;font-size:16px}
+.sp-f .lnk{flex:1 1 40%;border:0;background:transparent;color:#2f5bd8;font-weight:700;font-size:14px}
 .addf{display:flex;gap:6px;margin-top:10px}
 .addf input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line2);padding:0 12px;background:#fff}
 .addf .btn{padding:0 16px;height:44px}
@@ -625,6 +638,7 @@ async function loadTodayMenu(my = dayReq) {
     return `<div class="menu" data-mid="${esc(m.id)}"><div class="mh"><b>${esc(m.title || '練習')}</b><span>${m.start_time ? esc(m.start_time) + (m.end_time ? '–' + esc(m.end_time) : '') : ''}</span>${items.length ? `<button class="m-en" data-act="mEn" data-m="${esc(m.id)}">🌐 英語にする${m.en ? '<small>✏️</small>' : ''}</button>` : ''}</div>
       ${items.length ? `<ol class="items">${items.map(({ it, i }) => `<li><span>${esc(itemName(it))}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span><button class="x" data-act="mDel" data-m="${esc(m.id)}" data-i="${i}" aria-label="外す">✕</button></li>`).join('')}</ol>` : '<div class="empty">まだ空です。下のピースを押すと入ります</div>'}
       ${rest.length ? `<div class="pzr">${rest.map((p) => `<button data-act="mAdd" data-m="${esc(m.id)}" data-n="${esc(joinAmt(p.name, p.note))}">＋ ${esc(p.name)}</button>`).join('')}</div>` : ''}
+      ${P && P.sets.length ? `<div class="pzr">${P.sets.map((t) => `<button class="set" data-act="mSet" data-m="${esc(m.id)}" data-t="${esc(t.id)}">📦 ${esc(t.name)}</button>`).join('')}</div>` : ''}
       <form class="addf" data-m="${esc(m.id)}"><input placeholder="＋ 練習を足す（例：投げ込み 5本×3）" maxlength="120" aria-label="練習を足す"><button class="btn sub">足す</button></form></div>`;
   }).join('') : `<div class="empty">メニューはまだありません</div>
       ${P && P.sets.length ? `<div class="pzr">${P.sets.map((t) => `<button class="set" data-act="mNewSet" data-t="${esc(t.id)}">📦 ${esc(t.name)}</button>`).join('')}</div>` : ''}
@@ -768,7 +782,7 @@ async function renderMake() {
   const dayMenus = P.menus.filter((m) => m.date === tray.date);
   if (UI.makeView !== 'own') return;
   el.innerHTML = `<div class="mgrid"><div style="display:grid;gap:12px">
-    ${P.sets.length ? `<section class="card sec"><h3>📦 セット<small class="empty" style="font-weight:700">押すと中身が全部並ぶ</small></h3>
+    ${P.sets.length ? `<section class="card sec"><h3>📦 セット<small class="empty" style="font-weight:700">押すと中身 →「✓」で並ぶ</small></h3>
       <div class="sets">${P.sets.map((t) => `<button data-act="tSet" data-t="${esc(t.id)}">${esc(t.name)}<small>${(t.items || []).length}つ</small></button>`).join('')}</div></section>` : ''}
     <section class="card sec"><h3>🧩 ピース<small class="empty" style="font-weight:700">押すと右に1つ並ぶ</small></h3>
       ${P.moved ? `<p class="ok" style="margin:0 0 8px">前の部品箱から ${P.moved} こをピースに移しました</p>` : ''}
@@ -931,6 +945,67 @@ function openEnInJr(d, id) {
   const t = setInterval(() => {
     const fr = $('#f-jr iframe'); let w = null; try { w = fr && fr.contentWindow; } catch {}
     if (w && typeof w.JournalOpenEn === 'function' && w.JR) { clearInterval(t); w.JournalOpenEn(d, id).then((ok) => { if (!ok) toast('メニューが見つかりませんでした（日誌で開き直してください）'); }); }
+    else if (++n > 60) { clearInterval(t); toast('日誌を開けませんでした（電波を確かめて、もう一度）'); }
+  }, 250);
+}
+/* 📦 セットの小窓（12/19 本人「1回タップで中身のポップアップ →『決定』でその日のメニューに」・「柔道アプリの方にも一緒のように」）
+   日誌（journal/practice.js の openSetPop）と同じ形：番号つきの中身 →「✓ …」で入る／やめる／✏️ 中身を直す（日誌のセットの窓）。上から下へのスライドでも閉じる
+   mode：menu＝そのメニューに入れる（空なら置きかえ・あれば後ろ）／new＝この日の新しいメニュー／tray＝並べて作るに並べる */
+function openSetPopJ(tid, mode, mid) {
+  const t = PZ.sets.find((x) => x.id === tid); if (!t) return;
+  const items = (t.items || []).filter((it) => String(it.name || '').trim() || String(it.note || '').trim());
+  const m = mode === 'menu' ? (DAY.menus || []).find((x) => x.id === mid) : null;
+  const filled = m ? (m.items || []).filter((it) => String(it.name || '').trim()).length : 0;
+  const how = mode === 'tray' ? '「並べて作る」の後ろに並びます' : mode === 'new' ? `${md(UI.day)}の新しいメニューになります` : filled ? `「${esc(m.title || '練習')}」の後ろ（今の${filled}つのあと）に足します` : `「${esc(m.title || '練習')}」に入ります`;
+  const go = mode === 'tray' ? '✓ 並べる' : mode === 'new' ? '✓ この日のメニューにする' : '✓ このメニューに入れる';
+  let ov = $('#setpop'); if (!ov) { ov = document.createElement('div'); ov.id = 'setpop'; ov.className = 'setpop-ov'; document.body.append(ov); setPopSwipe(ov); }
+  ov.innerHTML = `<div class="setpop" role="dialog" aria-label="セットの中身"><div class="grab" aria-hidden="true"></div>
+    <div class="sp-h"><b>📦 ${esc(t.name)}</b><small>${items.length}つ</small><button class="x" data-sp="close" aria-label="閉じる">✕</button></div>
+    <ol class="sp-list">${items.map((it) => `<li>${esc(it.name || '（名前なし）')}${it.note ? `<small>${esc(it.note)}</small>` : ''}</li>`).join('') || '<li>（項目なし）</li>'}</ol>
+    <div class="sp-how">${how}</div>
+    <div class="sp-f"><button class="btn" data-sp="go">${go}</button><button class="btn sub" data-sp="close">やめる</button><button class="lnk" data-sp="edit">✏️ 中身を直す</button></div></div>`;
+  ov.hidden = false; ov.dataset.t = tid; ov.dataset.mode = mode; ov.dataset.m = mid || ''; ov.at = performance.now();
+}
+// 「並べて作る」にセットを並べる（前の tSet の動きそのまま）
+function trayAddSet(t) { JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { for (const it of t.items || []) if (String(it.name || '').trim()) tray.items.push({ name: it.name }); if (!tray.title) tray.title = t.name; }); saveTray(); renderMake(); toast(`📦 ${t.name}（${(t.items || []).length}つ）`); }
+const closeSetPop = () => { const ov = $('#setpop'); if (ov) { ov.hidden = true; ov.innerHTML = ''; } };
+document.addEventListener('click', (e) => {
+  const ov = $('#setpop'); if (!ov || ov.hidden || !ov.contains(e.target) || performance.now() - (ov.at || 0) < 350) return;
+  if (e.target === ov) return closeSetPop();
+  const b = e.target.closest('[data-sp]'); if (!b) return;
+  const k = b.dataset.sp, tid = ov.dataset.t, mode = ov.dataset.mode, mid = ov.dataset.m, t = PZ.sets.find((x) => x.id === tid);
+  closeSetPop(); if (k === 'close' || !t) return;
+  if (k === 'edit') return openTplInJr(tid);
+  const items = clone(t.items || []).map((it) => ({ name: it.name, note: it.note || '' })).filter((it) => String(it.name || '').trim() || String(it.note || '').trim());
+  if (mode === 'new') newMenu(items, t.id);
+  else if (mode === 'menu') menuOp(mid, (m) => { const blank = !m.items.length; m.items = m.items.concat(items); if (blank) { m.from_kind = 'template'; m.from_id = t.id; } }, `📦 ${t.name}を入れました`).then(() => toast(`📦 ${t.name}を入れました（${items.length}つ）`));
+  else trayAddSet(t);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#setpop') && !$('#setpop').hidden) closeSetPop(); });
+// 上から下へのスライドで閉じる（本人の決まり）。中の一覧が上までスクロールしている時だけ
+function setPopSwipe(ov) {
+  let sw = null;
+  ov.addEventListener('pointerdown', (e) => {
+    const pop = e.target.closest('.setpop'); if (!pop || e.pointerType === 'mouse' || e.target.closest('button')) { sw = null; return; }
+    const list = e.target.closest('.sp-list'); if (list && list.scrollTop > 0) { sw = null; return; }
+    sw = { y: e.clientY, x: e.clientX, pop, dy: 0 };
+  });
+  ov.addEventListener('pointermove', (e) => {
+    if (!sw) return; const dy = e.clientY - sw.y;
+    if (dy < 0 || Math.abs(e.clientX - sw.x) > Math.abs(dy) + 10) { if (dy < -6) { sw.pop.style.transform = ''; sw = null; } return; }
+    sw.dy = dy; sw.pop.style.transition = 'none'; sw.pop.style.transform = `translateY(${dy}px)`;
+  });
+  ['pointerup', 'pointercancel'].forEach((k) => ov.addEventListener(k, () => {
+    if (!sw) return; const { pop, dy } = sw; sw = null; pop.style.transition = 'transform .18s';
+    if (dy > 80) { pop.style.transform = 'translateY(100vh)'; setTimeout(closeSetPop, 160); } else pop.style.transform = '';
+  }));
+}
+// ✏️ 中身を直す：📝 練習を作る の日誌を開き、そのセットの窓を出す
+function openTplInJr(id) {
+  UI.makeView = 'jr'; setTab('make'); let n = 0;
+  const t = setInterval(() => {
+    const fr = $('#f-jr iframe'); let w = null; try { w = fr && fr.contentWindow; } catch {}
+    if (w && typeof w.JournalOpenTpl === 'function' && w.JR) { clearInterval(t); w.JournalOpenTpl(id); }
     else if (++n > 60) { clearInterval(t); toast('日誌を開けませんでした（電波を確かめて、もう一度）'); }
   }, 250);
 }
@@ -1159,10 +1234,11 @@ document.addEventListener('click', (e) => {
   if (act === 'mAdd') { const n = a.dataset.n; menuOp(a.dataset.m, (x) => x.items.push({ name: n, note: '' })).then(() => toast('＋ ' + n)); }
   if (act === 'mNew') newMenu([]);
   if (act === 'mEn') openEnInJr(UI.day, a.dataset.m);
-  if (act === 'mNewSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (t) newMenu(clone(t.items).map((it) => ({ name: it.name, note: it.note || '' })), t.id); }
+  if (act === 'mNewSet') openSetPopJ(a.dataset.t, 'new');                 // 12/19：押すと中身 →「✓」で入る（日誌と同じ）
+  if (act === 'mSet') openSetPopJ(a.dataset.t, 'menu', a.dataset.m);
   // 練習を作る
   if (act === 'psort') { UI.psort = a.dataset.s; renderMake(); }
-  if (act === 'tSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (!t) return; JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { for (const it of t.items || []) if (String(it.name || '').trim()) tray.items.push({ name: it.name }); if (!tray.title) tray.title = t.name; }); saveTray(); renderMake(); toast(`📦 ${t.name}（${(t.items || []).length}つ）`); }
+  if (act === 'tSet') { openSetPopJ(a.dataset.t, 'tray'); return; }
   if (act === 'pAdd') { const p = PZ.row?.items[i]; if (!p) return; JU.local('並べたメニューを直しました', 'tray', () => tray, (v) => { Object.assign(tray, v); saveTray(); renderMake(); }, () => { tray.items.push({ name: joinAmt(p.name, p.note) }); }); saveTray(); renderMake(); toast(`＋ ${p.name}（${tray.items.length}こめ）`); }
   if (act === 'pEdit') { e.stopPropagation(); pEdit = i; renderMake().then(() => $('#pe-name')?.focus()); }
   if (act === 'pCancel') { pEdit = null; renderMake(); }

@@ -1260,6 +1260,8 @@ async function enAct(act, b) {
   }
 }
 window.JournalEN = { text: () => enText(), imgText: () => (EN && EN.img ? EN.img.text : null) };   // 確かめ（tools/check-en.mjs）用
+// 柔道アプリの 📦 セットの小窓の「✏️ 中身を直す」から呼ぶ（12/19）
+window.JournalOpenTpl = (id) => { const t = Day.templates.find((x) => x.id === id); if (t) { closeSide(); openTemplate(t); } return !!t; };
 // 柔道アプリの「☀️ きょう」のメニューの「🌐 英語にする」から呼ぶ（12/19 本人「英語で送るときの英文を編集できるようにしてほしい」：きょうのメニューにボタンがなく見つからなかった）
 window.JournalOpenEn = async (d, id) => {
   closeSide(); if (state.date !== d) await openDate(d);
