@@ -1230,6 +1230,13 @@ async function enAct(act, b) {
   }
 }
 window.JournalEN = { text: () => enText(), imgText: () => (EN && EN.img ? EN.img.text : null) };   // 確かめ（tools/check-en.mjs）用
+// 柔道アプリの「☀️ きょう」のメニューの「🌐 英語にする」から呼ぶ（12/19 本人「英語で送るときの英文を編集できるようにしてほしい」：きょうのメニューにボタンがなく見つからなかった）
+window.JournalOpenEn = async (d, id) => {
+  closeSide(); if (state.date !== d) await openDate(d);
+  await Day.loading; show('menu');
+  const m = Day.menus.find((x) => x.id === id); if (m) openEn('menu', m);
+  return !!m;
+};
 // 開き直したとき：英語の窓を開いていたら続きから出す
 function enRestore() {
   const st = enStore(); if (!st.open || (TP && !tov.hidden)) return;

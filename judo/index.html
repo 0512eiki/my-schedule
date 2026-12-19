@@ -128,6 +128,8 @@ h2.ph small{font-size:14px;color:var(--dim);font-weight:700}
 .menu+.menu{margin-top:12px;padding-top:10px;border-top:2px dashed var(--line2)}
 .menu .mh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
 .menu .mh b{font-size:17px}
+.menu .mh .m-en{margin-left:auto;border:1px solid var(--line2);background:#fff;border-radius:10px;padding:5px 10px;font-size:13px;font-weight:700;color:inherit}
+.menu .mh .m-en small{margin-left:3px;font-size:11px}
 .menu .mh span{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 ol.items{margin:0;padding:0;list-style:none;counter-reset:i}
 ol.items li{counter-increment:i;display:grid;grid-template-columns:30px minmax(0,1fr) 40px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:17px}
@@ -620,7 +622,7 @@ async function loadTodayMenu(my = dayReq) {
   const body = menus.length ? menus.map((m) => {
     const items = (m.items || []).map((it, i) => ({ it, i })).filter(({ it }) => String(it.name || '').trim());
     const rest = pcs.filter((p) => !(m.items || []).some((it) => normName(it.name).startsWith(normName(p.name)))).slice(0, 6);
-    return `<div class="menu" data-mid="${esc(m.id)}"><div class="mh"><b>${esc(m.title || '練習')}</b><span>${m.start_time ? esc(m.start_time) + (m.end_time ? '–' + esc(m.end_time) : '') : ''}</span></div>
+    return `<div class="menu" data-mid="${esc(m.id)}"><div class="mh"><b>${esc(m.title || '練習')}</b><span>${m.start_time ? esc(m.start_time) + (m.end_time ? '–' + esc(m.end_time) : '') : ''}</span>${items.length ? `<button class="m-en" data-act="mEn" data-m="${esc(m.id)}">🌐 英語にする${m.en ? '<small>✏️</small>' : ''}</button>` : ''}</div>
       ${items.length ? `<ol class="items">${items.map(({ it, i }) => `<li><span>${esc(itemName(it))}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span><button class="x" data-act="mDel" data-m="${esc(m.id)}" data-i="${i}" aria-label="外す">✕</button></li>`).join('')}</ol>` : '<div class="empty">まだ空です。下のピースを押すと入ります</div>'}
       ${rest.length ? `<div class="pzr">${rest.map((p) => `<button data-act="mAdd" data-m="${esc(m.id)}" data-n="${esc(joinAmt(p.name, p.note))}">＋ ${esc(p.name)}</button>`).join('')}</div>` : ''}
       <form class="addf" data-m="${esc(m.id)}"><input placeholder="＋ 練習を足す（例：投げ込み 5本×3）" maxlength="120" aria-label="練習を足す"><button class="btn sub">足す</button></form></div>`;
@@ -922,6 +924,16 @@ function navJr(view) {
   };
   if (!go()) { let n = 0; const t = setInterval(() => { if (go() || ++n > 40) clearInterval(t); }, 250); }
 }
+// 「☀️ きょう」のメニューの「🌐 英語にする」：📝 練習を作る の日誌を開き、そのメニューの英語の画面（直す・送る前の確認）を出す（12/19）
+function openEnInJr(d, id) {
+  UI.makeView = 'jr'; setTab('make');
+  let n = 0;
+  const t = setInterval(() => {
+    const fr = $('#f-jr iframe'); let w = null; try { w = fr && fr.contentWindow; } catch {}
+    if (w && typeof w.JournalOpenEn === 'function' && w.JR) { clearInterval(t); w.JournalOpenEn(d, id).then((ok) => { if (!ok) toast('メニューが見つかりませんでした（日誌で開き直してください）'); }); }
+    else if (++n > 60) { clearInterval(t); toast('日誌を開けませんでした（電波を確かめて、もう一度）'); }
+  }, 250);
+}
 async function renderAth(force) {
   const el = $('#p-ath'), my = ++athReq;
   if (UI.athView === 'note') { el.innerHTML = athHead(); showNote(goHash()); pushLabel(); return; }
@@ -1146,6 +1158,7 @@ document.addEventListener('click', (e) => {
   if (act === 'mDel') { const m = DAY.menus.find((x) => x.id === a.dataset.m), nm = m && m.items[i] ? itemName(m.items[i]) : ''; menuOp(a.dataset.m, (x) => { const k = x.items.findIndex((it) => itemName(it) === nm); if (k >= 0) x.items.splice(k, 1); }, `「${nm}」を外しました`); }
   if (act === 'mAdd') { const n = a.dataset.n; menuOp(a.dataset.m, (x) => x.items.push({ name: n, note: '' })).then(() => toast('＋ ' + n)); }
   if (act === 'mNew') newMenu([]);
+  if (act === 'mEn') openEnInJr(UI.day, a.dataset.m);
   if (act === 'mNewSet') { const t = PZ.sets.find((x) => x.id === a.dataset.t); if (t) newMenu(clone(t.items).map((it) => ({ name: it.name, note: it.note || '' })), t.id); }
   // 練習を作る
   if (act === 'psort') { UI.psort = a.dataset.s; renderMake(); }
