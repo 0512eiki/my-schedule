@@ -19,7 +19,7 @@
    ========================================================= */
 import { mergeMenu, menuKey, menuFromLines, isCalId, arcParts, arcPhotos, arcPlain, classFor, classesOn, minutesBetween, pickClass, monthOf,
   splitAmt, stepAmt, quickAmt, fmtAmt, amtLabel, replaceAmt, addAmt, removeAmt, AMT_KINDS } from './rules.mjs';
-import { composeEn, enDate } from './menu-en.mjs';
+import { composeEn, composeJa, enDate } from './menu-en.mjs';
 import { findNameLike } from './review-parse.mjs';
 const CLOUD = !!(window.JR && window.JR.cloud);
 const esc = (s) => escapeHtml(String(s ?? ''));
@@ -450,7 +450,7 @@ function renderMenus() {
       ${setsHTML(m)}
       <div class="mn-items">${itemsHTML(m.items)}</div>
       ${piecesHTML(m)}
-      <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button><button class="btn sub" data-act="from-ink">✍️ 手書きからメニューにする</button><button class="btn sub" data-act="to-tpl">📦 セットとして保存</button><button class="btn sub" data-act="to-en">🇺🇸 英語で送る${m.en ? '<small class="en-has">✏️ 直した英語あり</small>' : ''}</button><button class="lnk del" data-act="del-menu">このメニューを消す</button></div>
+      <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button><button class="btn sub" data-act="from-ink">✍️ 手書きからメニューにする</button><button class="btn sub" data-act="to-tpl">📦 セットとして保存</button><button class="btn sub" data-act="to-en">🌐 英語にする${m.en ? '<small class="en-has">✏️ 直した英語あり</small>' : ''}</button><button class="lnk del" data-act="del-menu">このメニューを消す</button></div>
     </section>`).join('');
   const create = `<section class="card glass mn-new">
       <h3>${Day.menus.length ? '＋ もう1つメニューを作る <span>1日に2回の練習など</span>' : '📋 この日のメニューはまだありません'}</h3>
@@ -890,7 +890,7 @@ function openTemplate(t) {
       <div class="row"><button class="btn sub" data-act="add-item">＋ 足す</button></div>
       <div class="row"><button class="lnk del" data-act="del-tpl">このセットを消す</button></div>
     </div>
-    <div class="rv-foot"><button class="btn sub" data-act="tpl-en">🇺🇸 英語で送る</button><button class="btn sub" data-act="use-tpl">${Day.date ? dlabel(Day.date) + ' に使う' : 'この日に使う'}</button><button class="btn" data-act="close">閉じる</button></div></div>`;
+    <div class="rv-foot"><button class="btn sub" data-act="tpl-en">🌐 英語にする</button><button class="btn sub" data-act="use-tpl">${Day.date ? dlabel(Day.date) + ' に使う' : 'この日に使う'}</button><button class="btn" data-act="close">閉じる</button></div></div>`;
   if (Outbox.pending('templates', t.id)) setSt('templates', t.id, '📴 端末に保存（つながったら送ります）', 'wait');
 }
 function closeOv() { flushAll(); tov.hidden = true; tov.innerHTML = ''; TP = null; document.body.classList.remove('rv-open'); }
@@ -943,15 +943,17 @@ $('tplNew').addEventListener('click', () => {
 });
 
 /* =========================================================
-   🇺🇸 英語で送る（12/19 本人「日誌のメニューを英語にして誰かに送りたい」→ 7:10「テキストでも画像でもいい。英語を自分で直してから送りたい」）
-   ・流れ：「🇺🇸 英語で送る」→ 英語にする → 英語を直す画面（日本語と並べて）→ 直した英語で
-       「📋 テキストをコピー」「📤 テキストを共有」か「🖼 画像にする」（縦長のカード。先にプレビュー → 📤 画像を共有／💾 保存）
-   ・画像はいつも「直したあとの英語」から作る（直す前の英語では作らない）
-   ・直した英語はそのメニュー（セット）の en に残す → 次に開いたときも出す（ほかの端末でも）。英訳し直すかは「🔄 英語にし直す」で選ぶ
-     日本語のメニューがあとで変わったら「日本語が変わっています」と出す（勝手に訳し直さない）
-   ・訳は公開版では Supabase の jr-en（Claude Sonnet。柔道ノートの訳と同じやり方・訳し方のくせも使う）。決まりは menu-en.mjs
-   ・アプリからだれかに送ることはしない（共有メニューで本人が LINE・メッセージ・メールなどを選ぶ）
-   ・名前らしい言葉（日本語の元・英語・伏せた [name]）があると「⚠ 名前が入っています」。コピー・共有・画像は2回押し
+   🌐 英語にする（12/19 本人「日誌のメニューを英語にして誰かに送りたい」→ 7:10「英語を自分で直してから、画像やテキストを送りたい」
+                → 7:11「柔道ノートと同じような機能だね」：柔道ノートのコーチ返信と同じ訳し方・同じ画面の形・同じ言葉にそろえる）
+   ・柔道ノートと同じところ：
+       ボタン「🌐 英語にする」→「AIが考え中…」→ 英語の欄「英語（届く文・直せる）」＋「日本語に戻すと（意味のずれの確認）」の灰色の箱＋⚠ の黄色い帯
+       送る前に「送る前の確認」：「届く英語」（緑の箱）と「日本語訳（確認用・AI）」（灰色の箱）を縦に並べる。「戻って直す」／送る
+       英語を直していたら、確認のときに初めて日本語に訳し直す（「AIが訳しています…」・失敗しても送れる）
+       送ったあと、AI の訳と直した英語が違えば「訳し方のくせ」を覚える（柔道ノートと同じ tr_habits。どちらの訳にも効く）
+       訳の決まり（RULES）・くせの部品（habits.ts）は柔道ノートと同じもの（jr-en 関数。menu-en.mjs）
+   ・日誌だけのところ：メニューの行ごとに日本語と英語を並べる／送り方は「📋 テキストで送る」か「🖼 画像で送る」（縦長のカード・確認の中にプレビュー）
+     画像はいつも直したあとの英語で作る／直した英語はそのメニュー（セット）の en に残す（次に開いたとき・ほかの端末でも出る）
+   ・アプリからだれかに送ることはしない（コピーか共有メニューで本人が選ぶ）。名前らしい言葉があると「⚠ 名前が入っています」・送るのは2回押し
    ・書きかけは打つたびに残す（メニューの en と、端末の jr:draft:en。窓を開いたままアプリが落ちても、開き直すと続きから）
    ========================================================= */
 const EN_KEY = 'jr:draft:en';
@@ -962,6 +964,8 @@ const enKeep = (st) => {
   try { localStorage.setItem(EN_KEY, JSON.stringify(st)); } catch {}
 };
 const enSig = (src) => JSON.stringify([src.title, src.items.map((it) => [it.name, it.note])]);
+const sameTx = (a, b) => String(a || '').replace(/\s+/g, ' ').trim() === String(b || '').replace(/\s+/g, ' ').trim();   // 柔道ノートの sameText と同じ
+const cl = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
 let EN = null;
 function enSrc(kind, row) {
   const items = (row.items || []).map((it) => ({ name: String(it.name || '').trim(), note: String(it.note || '').trim() })).filter((it) => it.name || it.note);
@@ -972,23 +976,25 @@ function openEn(kind, row) {
   flushAll();
   const src = enSrc(kind, row);
   if (!src.items.length) { toast('メニューに項目がありません'); return; }
+  const n = src.items.length, ok = (x) => x && Array.isArray(x.items) && x.items.length === n;
   const st = enStore(), dr = st.d[src.key];
-  // 残っている英語：端末の書きかけ（新しい方）か、メニューに残した英語
-  const saved = row.en && Array.isArray(row.en.items) && row.en.items.length === src.items.length ? row.en : null;
-  const draft = dr && dr.en && dr.en.items.length === src.items.length ? dr : null;
-  const use = draft && (!saved || (draft.at || 0) > Date.parse(saved.at || 0)) ? { title: draft.en.title, items: draft.en.items, intro: draft.intro || '', sig: draft.sig } : saved;
-  EN = { src, en: use ? { title: use.title, items: use.items.map((it) => ({ ...it })) } : null, intro: use ? use.intro || '' : '', edited: !!use, kept: !!use,
-    stale: !!(use && use.sig !== enSig(src)), busy: false, err: '', t0: 0, view: 'edit', img: null };
+  const saved = ok(row.en) ? row.en : null, draft = dr && ok(dr.en) ? dr : null;
+  // 端末の書きかけが新しければそちら、なければメニューに残した英語
+  const use = draft && (!saved || (draft.at || 0) > Date.parse(saved.at || 0)) ? { ...draft.en, intro: draft.intro || '', sig: draft.sig, ai: draft.ai, back: draft.back, note: draft.note, learned: draft.learned } : saved;
+  EN = { src, en: use ? { title: use.title, items: cl(use.items) } : null, intro: use ? use.intro || '' : '',
+    ai: use && ok(use.ai) ? cl(use.ai) : null, back: use && ok(use.back) ? cl(use.back) : null, note: use ? use.note || '' : '', learned: use ? use.learned || '' : '',
+    kept: !!use, stale: !!(use && use.sig !== enSig(src)), busy: false, err: '', t0: 0, view: 'edit', send: 'text', img: null, cf: null, backCache: {} };
   st.open = src.key; enKeep(st);
   TP = { kind: 'en' };
   tov.hidden = false; document.body.classList.add('rv-open');
   if (EN.en) enRender(); else enTranslate();
 }
+const enEdited = () => !!(EN && EN.en && EN.ai && !sameTx(composeEn(EN.en), composeEn(EN.ai)));
 // 直した英語を残す：端末（すぐ）＋メニュー・セットの en（保存の決まりどおり少しまとめて送る）
 function enSave() {
   if (!EN || !EN.en) return;
-  const at = new Date().toISOString(), en = { title: EN.en.title, items: EN.en.items.map((it) => ({ ...it })), intro: EN.intro, sig: enSig(EN.src), at };
-  const st = enStore(); st.d[EN.src.key] = { en: { title: en.title, items: en.items }, intro: en.intro, sig: en.sig, at: Date.now() }; st.open = EN.src.key; enKeep(st);
+  const en = { title: EN.en.title, items: cl(EN.en.items), intro: EN.intro, sig: enSig(EN.src), at: new Date().toISOString(), ai: cl(EN.ai), back: cl(EN.back), note: EN.note, learned: EN.learned };
+  const st = enStore(); st.d[EN.src.key] = { en: { title: en.title, items: en.items }, intro: en.intro, sig: en.sig, ai: en.ai, back: en.back, note: en.note, learned: en.learned, at: Date.now() }; st.open = EN.src.key; enKeep(st);
   const row = enRow(); if (!row) return;
   row.en = en; saveLater(EN.src.kind === 'menu' ? 'menus' : 'templates', row, 800);
 }
@@ -998,25 +1004,30 @@ function enMasked(src) {
   const m = (t) => hits.reduce((x, h) => x.split(h).join(/(さん|くん|君|ちゃん|選手)$/.test(h) ? '〇〇' + h.match(/(さん|くん|君|ちゃん|選手)$/)[0] : '〇〇'), String(t || ''));
   return { title: m(src.title), items: src.items.map((it) => ({ name: m(it.name), note: m(it.note) })), date: src.date };
 }
+const enApi = (body, ms = 95000) => Promise.race([
+  JR.fetch('api/menu-en', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
 let enTick = 0;
+function enClock(my, sel) {
+  clearInterval(enTick);
+  enTick = setInterval(() => { const s = tov.querySelector(sel); if (s && EN === my) s.textContent = Math.round((Date.now() - my.t0) / 1000) + '秒'; else clearInterval(enTick); }, 1000);
+}
 async function enTranslate() {
   const my = EN; if (!my) return;
-  my.busy = true; my.err = ''; my.t0 = Date.now(); my.view = 'edit'; enRender();
-  clearInterval(enTick); enTick = setInterval(() => { const s = tov.querySelector('.en-busy b'); if (s && EN === my) s.textContent = Math.round((Date.now() - my.t0) / 1000) + '秒'; else clearInterval(enTick); }, 1000);
+  my.busy = true; my.err = ''; my.t0 = Date.now(); my.view = 'edit'; enRender(); enClock(my, '.en-busy b');
   try {
-    const r = await Promise.race([
-      JR.fetch('api/menu-en', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(enMasked(my.src)) }),
-      new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 95000))]);
+    const r = await enApi(enMasked(my.src));
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !Array.isArray(j.items) || j.items.length !== my.src.items.length) throw new Error(j.error || String(r.status));
     my.en = { title: String(j.title || ''), items: j.items.map((it) => ({ name: String(it.name || ''), note: String(it.note || '') })) };
-    my.edited = false; my.kept = false; my.stale = false;
+    my.ai = cl(my.en); my.back = j.back && Array.isArray(j.back.items) ? cl(j.back) : null; my.note = String(j.note || '');
+    my.kept = false; my.stale = false; my.learned = ''; my.backCache = {};
   } catch (e) {
     const m = String(e.message || e);
-    my.err = /fetch|network|offline|load failed/i.test(m) ? 'つながらないので英語にできませんでした。電波を確かめて「🔄 英語にし直す」を押してください'
-      : m === 'timeout' ? '時間がかかりすぎたのでやめました。「🔄 英語にし直す」でもう一度'
+    my.err = /fetch|network|offline|load failed/i.test(m) ? 'つながらないので英語にできませんでした。電波を確かめて「🌐 英語にし直す」を押してください'
+      : m === 'timeout' ? '時間がかかりすぎたのでやめました。「🌐 英語にし直す」でもう一度'
       : m === 'login' || m === '401' ? 'ログインが切れています。入り直してからもう一度'
-      : '英語にできませんでした。「🔄 英語にし直す」でもう一度';
+      : '英語にできませんでした。「🌐 英語にし直す」でもう一度';
   }
   my.busy = false; clearInterval(enTick);
   if (EN === my) { if (!my.err) enSave(); enRender(); }
@@ -1035,37 +1046,71 @@ function enWarn() {
   w.innerHTML = hits.length ? `⚠ 名前が入っています：${hits.map(esc).join('・')}<small>送る前に直すか、イニシャルにしてください</small>` : '';
   const p = tov.querySelector('.en-prev'); if (p) p.textContent = enText();
 }
+const enHead = (t) => `<div class="rv-head"><b>${t}</b><small class="en-what">${EN.src.kind === 'menu' ? dlabel(EN.src.date) + 'のメニュー' : '📦 セット'}</small><button class="ib" data-act="close" title="閉じる">✕</button></div>`;
 function enRender() {
   const s = EN; if (!s) return;
-  const head = `<div class="rv-head"><b>🇺🇸 英語で送る</b><small class="en-what">${s.src.kind === 'menu' ? dlabel(s.src.date) + 'のメニュー' : '📦 セット'}</small><button class="ib" data-act="close" title="閉じる">✕</button></div>`;
-  if (s.view === 'img' && s.img) {
-    tov.innerHTML = `<div class="rv glass en">${head}<div class="rv-body">
-        <div class="mv-h">🖼 画像のプレビュー（直したあとの英語で作りました）</div>
-        <div class="en-imgbox"><img class="en-img" alt="英語のメニューの画像" src="${s.img.url}"></div>
-        <div class="en-warn" aria-live="polite"></div>
-        <p class="sn-help">「📤 画像を共有」で LINE・メッセージ・メールなどを自分で選びます。共有が出ないときは、画像を長押しして保存・共有できます</p></div>
-      <div class="rv-foot en-foot"><button class="btn sub" data-act="en-back">← 英語を直す</button><button class="btn sub" data-act="en-save-img">💾 画像を保存</button><button class="btn" data-act="en-img-share">📤 画像を共有</button></div></div>`;
-    enWarn(); return;
-  }
-  const busy = s.busy ? `<div class="en-busy">🇺🇸 英語にしています…（<b>0秒</b>）</div>` : '';
+  if (s.view === 'cf') return enRenderCf();
+  const busy = s.busy ? `<div class="en-busy">AIが考え中…（<b>0秒</b>）</div>` : '';
   const err = s.err ? `<div class="en-err">${esc(s.err)}</div>` : '';
-  const kept = s.kept && !s.busy ? `<div class="mv-note">✏️ 前に直した英語です（このメニューに残してあります）。英訳し直すときは「🔄 英語にし直す」</div>` : '';
-  const stale = s.stale && !s.busy ? '<div class="mv-note en-stale">日本語のメニューが、英語にしたあとで変わっています。「🔄 英語にし直す」で合わせられます</div>' : '';
+  const kept = s.kept && !s.busy ? `<div class="mv-note">✏️ 前に直した英語です（このメニューに残してあります）。英訳し直すときは「🌐 英語にし直す」</div>` : '';
+  const stale = s.stale && !s.busy ? '<div class="mv-note en-stale">日本語のメニューが、英語にしたあとで変わっています。「🌐 英語にし直す」で合わせられます</div>' : '';
   const e = s.en;
-  const rows = e ? `<div class="en-grid">
+  const rows = e ? `<div class="r-lbl"><span>英語（届く文・直せる）</span><span>AI（Claude）</span></div>
+    <div class="en-grid">
       <div class="en-ja"><small>題</small>${esc(s.src.title || '練習')}</div><div class="en-in"><input data-en="title" value="${esc(e.title)}" maxlength="120" lang="en" autocapitalize="sentences"></div>
       ${s.src.items.map((it, i) => `<div class="en-ja"><small>${i + 1}</small>${esc(it.name)}${it.note ? `<em>${esc(it.note)}</em>` : ''}</div>
         <div class="en-in"><input data-en="name" data-i="${i}" value="${esc(e.items[i].name)}" lang="en" autocapitalize="sentences">${it.note || e.items[i].note ? `<input class="en-note" data-en="note" data-i="${i}" value="${esc(e.items[i].note)}" lang="en" placeholder="note">` : ''}</div>`).join('')}
     </div>
     <label class="tp-name en-intro">はじめのひとこと（英語・なくてもOK）<input data-en="intro" value="${esc(s.intro)}" placeholder="例：Here is the menu for Friday." lang="en" maxlength="200"></label>
-    <div class="mv-h">送る文（このままコピー・共有・画像になります）</div><pre class="en-prev"></pre>` : '';
+    ${s.back ? `<div class="r-lbl"><span>日本語に戻すと（意味のずれの確認）</span></div><div class="r-back">${esc(composeJa(s.back))}</div>` : ''}
+    ${s.note ? `<div class="r-warn">⚠ ${esc(s.note)}</div>` : ''}` : '';
   const off = e && !s.busy ? '' : ' disabled';
-  tov.innerHTML = `<div class="rv glass en">${head}<div class="rv-body">${busy}${err}${kept}${stale}${rows}
+  tov.innerHTML = `<div class="rv glass en">${enHead('🌐 英語にする')}<div class="rv-body">${busy}${err}${kept}${stale}${rows}
       <div class="en-warn" aria-live="polite"></div>
-      <p class="sn-help">アプリからはだれにも送りません。コピー・共有・画像で、送り先は自分で選びます。直した英語は自動で残ります</p></div>
-    <div class="rv-foot en-foot"><button class="btn sub" data-act="en-copy"${off}>📋 テキストをコピー</button><button class="btn sub" data-act="en-share"${off}>📤 テキストを共有</button>
-      <button class="btn sub" data-act="en-redo"${s.busy ? ' disabled' : ''}>🔄 英語にし直す</button><button class="btn" data-act="en-img"${off}>🖼 画像にする</button></div></div>`;
+      <div class="r-tools"><button class="btn sub" data-act="en-redo"${s.busy ? ' disabled' : ''}>🌐 英語にし直す</button></div>
+      <p class="sn-help">アプリからはだれにも送りません。送る前に確認が出て、コピーか共有で送り先を自分で選びます。直した英語は自動で残ります</p></div>
+    <div class="rv-foot en-foot"><button class="btn sub" data-act="en-cf" data-send="text"${off}>📋 テキストで送る</button><button class="btn" data-act="en-cf" data-send="img"${off}>🖼 画像で送る</button></div></div>`;
   enWarn();
+}
+// 送る前の確認（柔道ノートの「送信前の確認」と同じ形：届く英語 → 日本語訳（確認用・AI）→ 戻って直す／送る）
+function enRenderCf() {
+  const s = EN, c = s.cf || {};
+  const en = s.send === 'img' && s.img ? `<div class="cf-box en en-imgbox"><img class="en-img" alt="英語のメニューの画像" src="${s.img.url}"></div>` : `<pre class="cf-box en en-prev"></pre>`;
+  const ja = c.busy ? '<div class="cf-box en-cf-busy">AIが訳しています…</div>' : c.err ? `<div class="cf-box en-cf-err">${esc(c.err)}</div>` : `<div class="cf-box en-cf-ja">${esc(c.ja || '')}</div>`;
+  const btn = s.send === 'img'
+    ? '<button class="btn sub" data-act="en-save-img">💾 画像を保存</button><button class="btn" data-act="en-img-share">📤 共有する ➤</button>'
+    : '<button class="btn sub" data-act="en-copy">📋 コピー</button><button class="btn" data-act="en-share">📤 共有する ➤</button>';
+  tov.innerHTML = `<div class="rv glass en cf">${enHead('送る前の確認')}<div class="rv-body">
+      <div class="r-lbl"><span>届く英語${s.send === 'img' ? '（画像）' : ''}</span></div>${en}
+      <div class="r-lbl"><span>日本語訳（確認用・AI）</span></div>${ja}
+      <div class="en-warn" aria-live="polite"></div>
+      <p class="sn-help">${s.send === 'img' ? '「📤 共有する」で LINE・メッセージ・メールなどを自分で選びます。共有が出ないときは、画像を長押しして保存・共有できます' : '「📤 共有する」で LINE・メッセージ・メールなどを自分で選びます'}</p></div>
+    <div class="rv-foot en-foot"><button class="btn sub" data-act="en-back">戻って直す</button>${btn}</div></div>`;
+  enWarn();
+}
+// 確認の日本語訳：AI の訳のまま（直していない・ひとことなし）なら手元の訳をすぐ出す。直していれば、ここで初めて訳す（柔道ノートと同じ）
+async function enCfJa() {
+  const my = EN, text = enText();
+  my.cf = { busy: false, err: '', ja: '' };
+  if (!enEdited() && !String(my.intro || '').trim() && my.back) { my.cf.ja = composeJa(my.back); return; }
+  if (my.backCache[text]) { my.cf.ja = my.backCache[text]; return; }
+  my.cf.busy = true; enRender();
+  try {
+    const r = await enApi({ mode: 'back', title: my.en.title, intro: my.intro, items: my.en.items }, 60000);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ja || !Array.isArray(j.ja.items)) throw new Error(j.error || String(r.status));
+    my.cf.ja = my.backCache[text] = composeJa(j.ja);
+  } catch { my.cf.err = '訳を出せませんでした（送ることはできます）'; }
+  my.cf.busy = false;
+  if (EN === my && my.view === 'cf') enRender();
+}
+// 送れたあと：AI の訳と送った英語が違えば「訳し方のくせ」を覚える（1つの文で1回だけ・答えは待たない。柔道ノートの habitsLearn と同じ）
+function enLearn() {
+  const my = EN; if (!my || !my.ai || !my.en) return;
+  const ai = composeEn(my.ai), sent = composeEn(my.en);
+  if (sameTx(ai, sent) || sameTx(my.learned, sent)) return;
+  my.learned = sent; enSave();
+  enApi({ mode: 'learn', ja: composeJa(my.src), ai_en: ai, sent_en: sent }, 60000).then((r) => r.json()).then((j) => { if (j && j.learned > 0) toast(`📚 訳し方のくせを覚えました（${j.learned}）`); }).catch((e) => console.warn('learn', e));
 }
 tov.addEventListener('input', (e) => {
   if (!TP || TP.kind !== 'en' || !EN || !EN.en) return;
@@ -1073,7 +1118,7 @@ tov.addEventListener('input', (e) => {
   if (k === 'title') EN.en.title = el.value;
   else if (k === 'intro') EN.intro = el.value;
   else { const it = EN.en.items[+el.dataset.i]; if (!it) return; it[k] = el.value; }
-  EN.edited = true; EN.img = null; enSave(); enWarn();
+  EN.img = null; enSave(); enWarn();
 });
 
 /* ---------- 🖼 画像（縦長のカード・幅 1080。iPhone で受け取って読みやすい大きさ） ---------- */
@@ -1150,35 +1195,38 @@ async function enAct(act, b) {
   if (!EN) return;
   if (act === 'en-redo') {
     if (EN.busy) return;
-    if (EN.edited && !sure(b, '直した分が消えます。もう一度')) return;
+    if ((enEdited() || EN.kept) && !sure(b, '直した分が消えます。もう一度')) return;
     return enTranslate();
   }
   if (act === 'en-back') { EN.view = 'edit'; enRender(); return; }
   if (!EN.en) return;
-  const needOk = ['en-copy', 'en-share', 'en-img'].includes(act);
-  if (needOk && enNames().length && !sure(b, '名前あり。もう一度で続ける')) return;
-  if (act === 'en-img') {   // いつも直したあとの英語で作り直す
-    flushAll(); await enMakeImg(); EN.view = 'img'; enRender(); return;
+  if (act === 'en-cf') {   // 送る前の確認へ。画像はいつも直したあとの英語で作り直す
+    flushAll(); EN.send = b.dataset.send === 'img' ? 'img' : 'text';
+    if (EN.send === 'img') await enMakeImg();
+    EN.view = 'cf'; enCfJa(); enRender(); return;
   }
+  if (['en-copy', 'en-share', 'en-img-share', 'en-save-img'].includes(act) && enNames().length && !sure(b, '名前あり。もう一度で送る')) return;
+  const shared = (msg) => { toast(msg); enLearn(); };
   if (act === 'en-img-share') {
     const f = EN.img && EN.img.file; if (!f) return;
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      try { await navigator.share({ files: [f] }); toast('共有しました（送ったかどうかは、選んだアプリで確かめてください）'); } catch (e) { if (e && e.name !== 'AbortError') toast('共有できませんでした。画像を長押しして保存・共有してください'); }
+      try { await navigator.share({ files: [f] }); shared('共有しました（送ったかどうかは、選んだアプリで確かめてください）'); } catch (e) { if (e && e.name !== 'AbortError') toast('共有できませんでした。画像を長押しして保存・共有してください'); }
     } else toast('この画面では画像の共有が使えません。「💾 画像を保存」か、画像を長押ししてください');
     return;
   }
   if (act === 'en-save-img') {
     const a = document.createElement('a'); a.href = EN.img.url; a.download = EN.img.name; document.body.appendChild(a); a.click(); a.remove();
-    toast('画像を保存しました（iPhone は画像を長押し →「写真に保存」でも）'); return;
+    shared('画像を保存しました（iPhone は画像を長押し →「写真に保存」でも）'); return;
   }
   const text = enText();
   if (act === 'en-share' && navigator.share) {
-    try { await navigator.share({ text }); toast('共有しました（送ったかどうかは、選んだアプリで確かめてください）'); } catch (e) { if (e && e.name !== 'AbortError') toast(await enCopy(text) ? '共有できなかったので、コピーしました' : '共有できませんでした'); }
+    try { await navigator.share({ text }); shared('共有しました（送ったかどうかは、選んだアプリで確かめてください）'); } catch (e) { if (e && e.name !== 'AbortError') { const ok = await enCopy(text); toast(ok ? '共有できなかったので、コピーしました' : '共有できませんでした'); if (ok) enLearn(); } }
     return;
   }
   if (act === 'en-copy' || act === 'en-share') {
     const ok = await enCopy(text);
-    toast(ok ? (act === 'en-share' ? 'この画面では共有が使えないので、コピーしました。送りたいアプリに貼りつけてください' : 'コピーしました。送りたいアプリに貼りつけてください') : 'コピーできませんでした（送る文を長押しで選んでコピー）');
+    if (ok) shared(act === 'en-share' ? 'この画面では共有が使えないので、コピーしました。送りたいアプリに貼りつけてください' : 'コピーしました。送りたいアプリに貼りつけてください');
+    else toast('コピーできませんでした（届く英語を長押しで選んでコピー）');
   }
 }
 window.JournalEN = { text: () => enText(), imgText: () => (EN && EN.img ? EN.img.text : null) };   // 確かめ（tools/check-en.mjs）用

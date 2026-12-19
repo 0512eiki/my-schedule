@@ -144,8 +144,10 @@ export const arcPlain = (t) => String(t || '').replace(/^\s*\[\[写真:[^\]]*\]\
 // 12/19 🇺🇸 英語で送る：直した英語をメニュー・セットに残す（次に開いたときも出す）。sig＝英語にしたときの日本語（変わったら「日本語が変わっています」）
 export function cleanEn(e) {
   if (!e || typeof e !== 'object' || !Array.isArray(e.items)) return null;
-  return { title: clip(e.title, 200), intro: clip(e.intro, 400), sig: clip(e.sig, 20000), at: isoOr(e.at, isoNow()),
-    items: e.items.slice(0, 60).map((it) => ({ name: clip(it && it.name, 300), note: clip(it && it.note, 800) })) };
+  const ls = (x) => (x && typeof x === 'object' && Array.isArray(x.items) ? { title: clip(x.title, 200), items: x.items.slice(0, 60).map((it) => ({ name: clip(it && it.name, 300), note: clip(it && it.note, 800) })) } : null);
+  // ai＝AI の最初の訳／back＝その日本語に戻した文／note＝意味のずれの注意／learned＝くせを覚えた時の英語（同じ文で2回覚えない）（柔道ノートと同じ形）
+  return { ...ls(e), intro: clip(e.intro, 400), sig: clip(e.sig, 20000), at: isoOr(e.at, isoNow()),
+    ai: ls(e.ai), back: ls(e.back), note: clip(e.note, 400), learned: clip(e.learned, 20000) };
 }
 export function cleanTemplate(id, b, cur) {
   return { id, name: clip(b.name, 60).trim() || '名前のない型', items: cleanItems(b.items), sort: Math.round(Number(b.sort) || 0), en: cleanEn(b.en),

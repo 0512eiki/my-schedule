@@ -7,7 +7,15 @@
    ・選手の名前らしい言葉は、AI に送る前に伏せる（tidy.mjs の maskNames）。送る前の注意は画面で（review-parse.mjs の findNameLike）
    ========================================================= */
 
-export const EN_RULES = `You translate a Japanese judo coach's practice menu into English. He will send it to athletes, parents or other coaches (English speakers).
+// 柔道ノート（keiko-note/supabase/functions/assist の RULES）と同じ決まり。訳し方をそろえる（12/19 本人「柔道ノートと同じような機能だね」）
+export const NOTE_RULES = `You translate between a judo coach (Japanese) and the athletes on his team (English speakers, many of them minors).
+- Keep judo terms in romanized Japanese (uchi-mata, seoi-nage, kuzushi, randori, ne-waza, ippon, waza-ari, kumikata, tsurite, hikite, uchikomi, nage-komi, etc.).
+- Translate faithfully. Do not add explanations, do not summarize, do not change the tone or make it more polite or simpler.
+- Keep line breaks.`;
+
+export const EN_RULES = NOTE_RULES + `
+
+This time it is a practice menu (a list), not a message. You translate a Japanese judo coach's practice menu into English. He will send it to athletes, parents or other coaches (English speakers).
 - Judo terms stay in romanized Japanese with the usual hyphens, first letter capitalized: Seoi-nage, Ippon-seoi-nage, Uchi-mata, O-soto-gari, O-uchi-gari, Ko-uchi-gari, Ko-soto-gari, Harai-goshi, Tai-otoshi, Sode-tsurikomi-goshi, Tomoe-nage, Sumi-gaeshi, Ura-nage, De-ashi-barai, Okuri-ashi-barai, Kesa-gatame, Yoko-shiho-gatame, Tate-shiho-gatame, Kami-shiho-gatame, Juji-gatame, Shime-waza, Kansetsu-waza, Ne-waza, Tachi-waza, Randori, Uchikomi, Nage-komi, Yakusoku-geiko, Kumikata, Ukemi, Kuzushi, Tsurite, Hikite, Kenka-yotsu, Ai-yotsu.
 - Everything else: short, simple English. Not too formal, not too casual. Like a coach's whiteboard. No semicolons.
 - Counts and time: 10本×3 → 10 reps x 3, 5本×6 → 5 reps x 6, 3分×5 → 3 min x 5, 30秒×4 → 30 sec x 4, 45秒 → 45 sec, ×2 → x 2.
@@ -15,13 +23,23 @@ export const EN_RULES = `You translate a Japanese judo coach's practice menu int
 - An empty note stays "". A title that is just 練習 becomes "Practice".
 - Names are hidden as 〇〇 (〇〇くん, 〇〇さん). Write them as [name]. Never guess a name.`;
 
+const LINES = { type: 'object', additionalProperties: false, required: ['title', 'items'],
+  properties: { title: { type: 'string' }, items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: { name: { type: 'string' }, note: { type: 'string' } } } } } };
+// 柔道ノートの tr_out と同じ：英語＋日本語に戻した文（直訳）＋意味のずれの注意
 export const EN_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['title', 'items'],
+  type: 'object', additionalProperties: false, required: ['title', 'items', 'back', 'note'],
   properties: {
-    title: { type: 'string' },
-    items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: { name: { type: 'string' }, note: { type: 'string' } } } },
+    ...LINES.properties,
+    back: { ...LINES, description: 'Your English translated back into Japanese literally, line by line, so the coach can check the meaning' },
+    note: { type: 'string', description: 'One short line in Japanese about any meaning that may have shifted (judo term mix-ups, counts). Empty string if none.' },
   },
 };
+export const EN_ASK = 'Translate the practice menu into English. Then translate your English back into Japanese literally (back), and note any meaning shift (note). The note is one short line in plain Japanese, only for a real change in meaning (a judo term or a count that may be read differently). Small wording differences and [name] are not worth a note: use an empty string.';
+// 柔道ノートの back と同じ：送る前の確認用に、送る英語を日本語に直訳する（保存しない）
+export const BACK_RULES = NOTE_RULES + `
+This English practice menu is what the coach will send. Translate each line into Japanese literally so the coach can check the meaning before sending. Same number of items, same order. Keep [name] as it is.`;
+export const BACK_SCHEMA = { type: 'object', additionalProperties: false, required: ['title', 'intro', 'items'],
+  properties: { title: { type: 'string' }, intro: { type: 'string' }, items: LINES.properties.items } };
 
 // 送る中身を整える（長すぎる分は切る・空の行は送らない）
 export function cleanMenuIn(b) {
@@ -30,17 +48,25 @@ export function cleanMenuIn(b) {
     .filter((it) => it.name.trim() || it.note.trim());
   return { title: String((b && b.title) || '').slice(0, 120), items };
 }
-export function enMessage({ title, items }, habits = []) {
-  const hs = (habits || []).filter((h) => h && String(h.rule || '').trim()).slice(0, 40);
-  return (hs.length ? `This coach's translation preferences (from his edits in Judo Note). Follow them when they fit a menu:\n${hs.map((h) => `- ${h.rule}${h.example ? ` (e.g. ${h.example})` : ''}`).join('\n')}\n\n` : '')
-    + `Translate this practice menu. Reply in the JSON format.\n${JSON.stringify({ title, items })}`;
+export function enMessage({ title, items }) {
+  return `Translate this practice menu. Reply in the JSON format.\n${JSON.stringify({ title, items })}`;
 }
 // AI の返事を確かめる（数が合わなければ使わない）
+const lines = (j, n, s) => (j && Array.isArray(j.items) && j.items.length === n ? { title: s(j.title), items: j.items.map((it) => ({ name: s(it && it.name), note: s(it && it.note) })) } : null);
 export function parseEn(text, n) {
   let j; try { j = typeof text === 'string' ? JSON.parse(text) : text; } catch { return null; }
-  if (!j || !Array.isArray(j.items) || j.items.length !== n) return null;
   const s = (v) => String(v || '').replace(/;/g, ',').trim();
-  return { title: s(j.title) || 'Practice', items: j.items.map((it) => ({ name: s(it && it.name), note: s(it && it.note) })) };
+  const en = lines(j, n, s); if (!en) return null;
+  const back = lines(j.back, n, (v) => String(v || '').trim());
+  return { title: en.title || 'Practice', items: en.items, back, note: String((j && j.note) || '').trim() };
+}
+export function parseBack(text, n) {
+  let j; try { j = typeof text === 'string' ? JSON.parse(text) : text; } catch { return null; }
+  const b = lines(j, n, (v) => String(v || '').trim()); return b ? { ...b, intro: String(j.intro || '').trim() } : null;
+}
+// 日本語の並び（確かめの箱・くせを学ぶときの「コーチの日本語」）
+export function composeJa({ title, items, intro }) {
+  return [String(intro || '').trim(), String(title || '').trim(), '', ...(items || []).map((it, i) => `${i + 1}. ${String(it.name || '').trim()}${String(it.note || '').trim() ? `（${String(it.note).trim()}）` : ''}`)].filter((x, i) => x || i === 2).join('\n').trim();
 }
 
 // 試作（AI なし）：よく出る言葉だけ置きかえる。公開版は jr-en が Claude で訳す

@@ -323,7 +323,17 @@ body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cu
 .sn-warn:empty{display:none}
 .sn-help{font-size:12px;color:var(--dim);margin:8px 2px 0}
 .btn:disabled{opacity:.45}
-/* 🇺🇸 英語で送る（12/19） */
+/* 🌐 英語にする（12/19）：柔道ノートのコーチ返信と同じ形・同じ色（keiko-note/app/index.html の .r-lbl・.r-back・.r-warn・.cf-box） */
+.rv.en .r-lbl{font-size:11px;font-weight:700;color:var(--dim);letter-spacing:.04em;margin:10px 0 4px;display:flex;justify-content:space-between}
+.rv.en .r-tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.rv.en .r-back{margin-top:2px;padding:9px 11px;border-radius:12px;background:rgba(240,242,248,.9);border:1px solid rgba(30,40,80,.10);font-size:13px;white-space:pre-wrap;color:var(--dim);overflow-wrap:anywhere}
+.rv.en .r-warn{margin-top:6px;font-size:12px;color:var(--warn);background:rgba(214,138,0,.15);border-radius:10px;padding:6px 9px;white-space:pre-wrap}
+.rv.en .cf-box{white-space:pre-wrap;padding:11px 13px;border-radius:14px;border:1px solid rgba(30,40,80,.10);background:rgba(240,242,248,.9);font-size:15px;line-height:1.6;margin:0;font-family:inherit;overflow-wrap:anywhere}
+.rv.en .cf-box.en{border-color:rgba(31,138,76,.4);background:rgba(31,138,76,.07)}
+.rv.en .en-cf-busy{color:var(--acc);font-weight:700}
+.rv.en .en-cf-err{color:var(--warn)}
+.rv.en.cf .rv-head b{font-family:var(--mincho);font-size:20px}
+
 .rv.en{width:min(760px,100%);background:rgba(255,255,255,.97)}
 .rv.en .rv-head .ib{margin-left:auto}
 .en-what{font-size:12px;color:var(--dim)}
@@ -346,6 +356,7 @@ body.mi-dragging,body.mi-dragging *{-webkit-user-select:none;user-select:none;cu
 .rv.en .en-foot .btn{max-width:none;min-width:0;padding:0 6px;font-size:14px;white-space:normal;line-height:1.15}
 .rv.en .en-foot .btn:nth-child(3):last-child{grid-column:span 2}
 .en-imgbox{background:#eef0f6;border-radius:14px;padding:12px;display:flex;justify-content:center}
+.rv.en .cf-box.en-imgbox{padding:12px}
 .en-img{display:block;width:min(100%,360px);height:auto;border-radius:10px;box-shadow:0 6px 24px rgba(20,24,40,.18);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 @media (max-width:560px){.en-grid{grid-template-columns:minmax(0,1fr)}.en-ja{padding:6px 0 0}.en-in{margin-bottom:4px}}
 /* 📦 セット・🧩 ピース（12/10 本人：見本 C×X） */
